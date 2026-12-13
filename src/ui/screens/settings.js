@@ -85,9 +85,16 @@ function ia(root) {
   root.append(h('p', { class: 'ink2' }, 'L\'IA est facultative et désactivée par défaut. Chaque envoi passe par ton propre service Verso, avec un aperçu de ce qui part et une trace dans le journal. Les contenus rédigés par l\'IA sont étiquetés.'));
   root.append(h('div', { class: 'list' }, Object.entries(AI_FUNCTIONS).map(([fn, f]) => switchRow(f.label, s.ai[f.flag], (v) => updateSettings({ ai: { ...app.settings.ai, [f.flag]: v } }), { 'define-word': 'Envoie le mot saisi.', 'test-word': 'Envoie le mot, sa définition et ta phrase.', 'resume-reading': 'Envoie tes notes, jamais le livre.', recommend: 'Envoie tes centres d\'intérêt et les titres que tu as bien notés.' }[fn]))));
   const token = h('input', { class: 'input mono', type: 'password', autocomplete: 'off', autocapitalize: 'off', value: s.apiToken, placeholder: 'Jeton Verso', 'aria-label': 'Jeton Verso', onchange: (e) => updateSettings({ apiToken: e.target.value.trim() }) });
-  const base = h('input', { class: 'input mono', value: s.apiBase, autocapitalize: 'off', 'aria-label': 'Adresse du service', onchange: (e) => updateSettings({ apiBase: e.target.value.trim() }) });
+  const gen = h('button', { class: 'btn sec small', onclick: async () => {
+    const a = new Uint8Array(24); crypto.getRandomValues(a);
+    const t = [...a].map((x) => x.toString(16).padStart(2, '0')).join('');
+    await updateSettings({ apiToken: t }); token.value = t; token.type = 'text';
+    try { await navigator.clipboard.writeText(t); genMsg.textContent = 'Jeton créé et copié. Colle-le tel quel dans le secret VERSO_TOKEN du service.'; } catch { genMsg.textContent = 'Jeton créé. Touche le champ, sélectionne tout, copie, puis colle-le dans le secret VERSO_TOKEN du service.'; }
+  } }, 'Générer un jeton');
+  const genMsg = h('p', { class: 'hint', role: 'status' });
+  const base = h('input', { class: 'input mono', value: s.apiBase, placeholder: 'https://xxxx.supabase.co/functions/v1', autocapitalize: 'off', 'aria-label': 'Adresse du service', onchange: (e) => updateSettings({ apiBase: e.target.value.trim() }) });
   const cap = h('input', { class: 'input mono', inputmode: 'numeric', value: s.aiDailyCap, 'aria-label': 'Plafond d\'appels par jour', onchange: (e) => updateSettings({ aiDailyCap: Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0)) }) });
-  root.append(h('section', { class: 'stack' }, field('Jeton Verso', token, 'Il reste sur cet iPhone et n\'est jamais exporté.'), field('Adresse du service', base), field('Plafond d\'appels par jour', cap),
+  root.append(h('section', { class: 'stack' }, field('Jeton Verso', token, 'Il reste sur cet iPhone et n\'est jamais exporté.'), gen, genMsg, field('Adresse du service', base), field('Plafond d\'appels par jour', cap),
     h('div', { class: 'field' }, h('span', { class: 'label' }, 'Aperçu avant envoi'), segmented([['always', 'Toujours'], ['sensitive', 'Si sensible'], ['never', 'Jamais']], s.aiConfirm, (v) => updateSettings({ aiConfirm: v }), 'Aperçu avant envoi'))));
   root.append(h('a', { class: 'btn sec block', href: '#/reglages/ia/journal' }, 'Journal des envois'));
 }

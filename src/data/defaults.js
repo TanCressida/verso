@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS = {
   defaultSupport: 'paper', citationStyle: 'apa', langs: ['fr', 'en'], simpleMode: false,
   ai: { define: false, test: false, resume: false, recommend: false },
   aiConfirm: 'sensitive', recoThreshold: 85, aiDailyCap: 50, aiLogDays: 180,
-  apiToken: '', apiBase: 'https://zjzvkrfncjdnbywuwhdh.supabase.co/functions/v1',
+  apiToken: '', apiBase: '',
   backupDay: 1, suggestAfter: 30, congrats: 'normal', onboarded: false,
 };
 
