@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4766F5"/><stop offset="1" stop-color="#1B2C9E"/></linearGradient>
+<radialGradient id="glow" cx=".3" cy=".18" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="pl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F6F2E9"/><stop offset="1" stop-color="#DDD6C6"/></linearGradient>
+<linearGradient id="pr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EDE8DC"/></linearGradient>
+<filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="22" stdDeviation="22" flood-color="#0B1450" flood-opacity=".45"/></filter>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#glow)"/>
+<g filter="url(#sh)">
+<path d="M512 840 L512 360 C430 300 330 282 232 296 L232 760 C340 744 440 768 512 840Z" fill="url(#pl)"/>
+<path d="M512 840 L512 360 C594 300 694 282 792 296 L792 760 C684 744 584 768 512 840Z" fill="url(#pr)"/>
+<path d="M512 360 L512 840" stroke="#B9B2A0" stroke-width="3" opacity=".6"/>
+</g>
+<path d="M584 238 L584 470 L640 420 L696 470 L696 238Z" fill="#FFC857"/>
+</svg>

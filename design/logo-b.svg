@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4C6AF7"/><stop offset="1" stop-color="#1A2A9A"/></linearGradient>
+<radialGradient id="glow" cx=".28" cy=".15" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F0EBDF"/></linearGradient>
+<linearGradient id="vs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C9D2FF"/><stop offset="1" stop-color="#9AA9F6"/></linearGradient>
+<filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="24" stdDeviation="24" flood-color="#0A1250" flood-opacity=".5"/></filter>
+<clipPath id="pc"><path d="M270 190 H754 V610 L634 834 H270 Z"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#glow)"/>
+<g filter="url(#sh)"><path d="M270 190 H754 V680 L600 834 H270 Z" fill="url(#pg)"/></g>
+<!-- verso : the folded back of the page -->
+<path d="M754 680 L600 834 L600 700 Q600 680 620 680 Z" fill="url(#vs)"/>
+<path d="M754 680 L600 834" stroke="#7F90EE" stroke-width="3" opacity=".6"/>
+<!-- serif V -->
+<path fill="#1F33B8" d="M322 322 H500 V352 H468 L548 640 L620 352 H584 V322 H690 V352 H664 L574 718 H528 L418 352 H322 Z" transform="translate(-6,0)"/>
+</svg>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Verso, icône : le signet</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#202026"/><stop offset=".55" stop-color="#141417"/><stop offset="1" stop-color="#0A0A0C"/></linearGradient>
+    <radialGradient id="lamp" cx=".78" cy="0" r=".9"><stop offset="0" stop-color="#FF8A66" stop-opacity=".16"/><stop offset=".6" stop-color="#FF8A66" stop-opacity="0"/></radialGradient>
+    <linearGradient id="sat" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#C92F1B"/><stop offset=".18" stop-color="#E4492E"/><stop offset=".34" stop-color="#EE5C3F"/><stop offset=".52" stop-color="#DB3E27"/><stop offset=".86" stop-color="#B22816"/><stop offset="1" stop-color="#9E2111"/>
+    </linearGradient>
+    <linearGradient id="slit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".34"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+    <linearGradient id="tail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
+    <filter id="soft" x="-60%" y="-10%" width="220%" height="130%"><feGaussianBlur stdDeviation="26"/></filter>
+    <filter id="tight" x="-30%" y="-5%" width="160%" height="120%"><feGaussianBlur stdDeviation="6"/></filter>
+    <clipPath id="rib"><path d="M500 0H756V816L628 688L500 816Z"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#lamp)"/>
+  <g fill="none"><path d="M196 0V1024" stroke="#000" stroke-opacity=".55" stroke-width="7"/><path d="M207 0V1024" stroke="#fff" stroke-opacity=".07" stroke-width="4"/></g>
+  <path d="M500 0H756V816L628 688L500 816Z" fill="#000" opacity=".55" filter="url(#soft)" transform="translate(34 26)"/>
+  <path d="M500 0H756V816L628 688L500 816Z" fill="#000" opacity=".5" filter="url(#tight)" transform="translate(8 6)"/>
+  <g clip-path="url(#rib)">
+    <rect x="500" y="0" width="256" height="820" fill="url(#sat)"/>
+    <rect x="500" y="0" width="256" height="150" fill="url(#slit)"/>
+    <rect x="500" y="520" width="256" height="300" fill="url(#tail)"/>
+    <rect x="500" y="0" width="4" height="820" fill="#fff" opacity=".2"/>
+  </g>
+</svg>
