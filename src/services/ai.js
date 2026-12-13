@@ -1,6 +1,8 @@
 // Appels IA via les Edge Functions de Leroy. Rien ne part sans trace : la ligne de journal est écrite avant l'appel.
 import { app } from '../app.js';
 import { nowIso } from '../lib/ids.js';
+import { DEFAULT_API_BASE } from '../data/defaults.js';
+const baseOf = (s) => s.apiBase || DEFAULT_API_BASE;
 
 export const AI_FUNCTIONS = {
   'define-word': { flag: 'define', label: 'Définition d\'un mot' },
@@ -13,7 +15,7 @@ export class AiError extends Error { constructor(code, message) { super(message)
 
 export function aiAvailable(fn) {
   const f = AI_FUNCTIONS[fn];
-  return !!(f && app.settings.ai[f.flag] && app.settings.apiToken && app.settings.apiBase);
+  return !!(f && app.settings.ai[f.flag] && app.settings.apiToken);
 }
 
 export function aiTodayCount() {
@@ -38,7 +40,7 @@ export async function callAi(fn, payload, { fetchImpl = fetch, timeoutMs = 25000
   const attempt = async () => {
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), timeoutMs);
     try {
-      const r = await fetchImpl(`${s.apiBase.replace(/\/$/, '')}/${fn}`, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'X-Verso-Token': s.apiToken }, body });
+      const r = await fetchImpl(`${baseOf(s).replace(/\/$/, '')}/${fn}`, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'X-Verso-Token': s.apiToken }, body });
       let json = null; try { json = await r.json(); } catch {}
       return { status: r.status, json };
     } finally { clearTimeout(to); }

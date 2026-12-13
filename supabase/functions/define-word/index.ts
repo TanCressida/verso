@@ -1,7 +1,7 @@
-import { serve, str, jsonOf, cut, INJECTION_NOTE, Fail } from '../_shared/verso.ts';
+import { type Spec, str, jsonOf, cut, INJECTION_NOTE, Fail } from '../_shared/verso.ts';
 
 type In = { term: string; lang: string; context: string };
-serve<In, { definition: string; partOfSpeech?: string; example?: string }>({
+export const spec: Spec<In, { definition: string; partOfSpeech?: string; example?: string }> = {
   name: 'define-word', dailyCap: 40, maxTokens: 200,
   system: `Tu es un lexicographe. Donne une définition courte, exacte et neutre d'un mot. ${INJECTION_NOTE} Format : {"definition": string (280 caractères max), "partOfSpeech": string, "example": string (une phrase courte)}.`,
   validate: (b) => {
@@ -17,4 +17,4 @@ serve<In, { definition: string; partOfSpeech?: string; example?: string }>({
     if (!definition) throw new Fail('upstream_error', 502);
     return { definition, partOfSpeech: cut(j.partOfSpeech, 30) || undefined, example: cut(j.example, 200) || undefined };
   },
-});
+};

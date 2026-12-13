@@ -4,7 +4,7 @@ import { empty, field, segmented, switchRow, aiBadge } from '../components.js';
 import { app, updateSettings, setWeeklyGoal, toggleLightWeek, setInterests, today, markBackedUp, reload, undoDelete } from '../../app.js';
 import { weekStart, formatDay, dayToISO } from '../../domain/time.js';
 import { goalWeek, isLight } from '../../domain/rhythm.js';
-import { GENRES, SUPPORTS } from '../../data/defaults.js';
+import { GENRES, SUPPORTS, DEFAULT_API_BASE } from '../../data/defaults.js';
 import { reminderIcs } from '../../lib/ics.js';
 import { buildBackup, buildZip, parseBackup, dryRun, importMerge, importReplace, takeSnapshot, unzip, exportName } from '../../data/backup.js';
 import { applyAppearance } from '../appearance.js';
@@ -92,7 +92,7 @@ function ia(root) {
     try { await navigator.clipboard.writeText(t); genMsg.textContent = 'Jeton créé et copié. Colle-le tel quel dans le secret VERSO_TOKEN du service.'; } catch { genMsg.textContent = 'Jeton créé. Touche le champ, sélectionne tout, copie, puis colle-le dans le secret VERSO_TOKEN du service.'; }
   } }, 'Générer un jeton');
   const genMsg = h('p', { class: 'hint', role: 'status' });
-  const base = h('input', { class: 'input mono', value: s.apiBase, placeholder: 'https://xxxx.supabase.co/functions/v1', autocapitalize: 'off', 'aria-label': 'Adresse du service', onchange: (e) => updateSettings({ apiBase: e.target.value.trim() }) });
+  const base = h('input', { class: 'input mono', value: s.apiBase || DEFAULT_API_BASE, placeholder: 'https://xxxx.supabase.co/functions/v1/verso', autocapitalize: 'off', 'aria-label': 'Adresse du service', onchange: (e) => updateSettings({ apiBase: e.target.value.trim() }) });
   const cap = h('input', { class: 'input mono', inputmode: 'numeric', value: s.aiDailyCap, 'aria-label': 'Plafond d\'appels par jour', onchange: (e) => updateSettings({ aiDailyCap: Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0)) }) });
   root.append(h('section', { class: 'stack' }, field('Jeton Verso', token, 'Il reste sur cet iPhone et n\'est jamais exporté.'), gen, genMsg, field('Adresse du service', base), field('Plafond d\'appels par jour', cap),
     h('div', { class: 'field' }, h('span', { class: 'label' }, 'Aperçu avant envoi'), segmented([['always', 'Toujours'], ['sensitive', 'Si sensible'], ['never', 'Jamais']], s.aiConfirm, (v) => updateSettings({ aiConfirm: v }), 'Aperçu avant envoi'))));

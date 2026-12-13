@@ -1,7 +1,7 @@
-import { serve, str, list, jsonOf, cut, INJECTION_NOTE, Fail } from '../_shared/verso.ts';
+import { type Spec, str, list, jsonOf, cut, INJECTION_NOTE, Fail } from '../_shared/verso.ts';
 
 type In = { term: string; lang: string; definition: string; sentences: string[] };
-serve<In, { verdicts: { ok: boolean; comment: string }[]; overall: string }>({
+export const spec: Spec<In, { verdicts: { ok: boolean; comment: string }[]; overall: string }> = {
   name: 'test-word', dailyCap: 30, maxTokens: 300,
   system: `Tu corriges des phrases écrites par un lecteur pour employer un mot nouveau. Pour chaque phrase, dis si le mot est employé correctement (sens, registre, construction) et explique en une phrase. Sois exigeant mais bienveillant. ${INJECTION_NOTE} Format : {"verdicts":[{"ok": boolean, "comment": string (160 caractères max)}], "overall": string}.`,
   validate: (b) => {
@@ -19,4 +19,4 @@ serve<In, { verdicts: { ok: boolean; comment: string }[]; overall: string }>({
     if (v.length !== i.sentences.length) throw new Fail('upstream_error', 502);
     return { verdicts: v, overall: cut(j.overall, 200) };
   },
-});
+};

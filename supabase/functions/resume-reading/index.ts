@@ -1,7 +1,7 @@
-import { serve, str, list, jsonOf, cut, INJECTION_NOTE, Fail } from '../_shared/verso.ts';
+import { type Spec, str, list, jsonOf, cut, INJECTION_NOTE, Fail } from '../_shared/verso.ts';
 
 type In = { title: string; author: string; page: number; notes: string[] };
-serve<In, { summary: string }>({
+export const spec: Spec<In, { summary: string }> = {
   name: 'resume-reading', dailyCap: 15, maxTokens: 350,
   system: `Tu aides un lecteur à reprendre un livre sans spoiler. Tu résumes UNIQUEMENT à partir des notes et citations fournies, jamais depuis ta mémoire du livre : si les notes ne permettent pas de dire quelque chose, ne le dis pas. N'évoque rien qui dépasse la page indiquée. ${INJECTION_NOTE} Format : {"summary": string (600 caractères max)}.`,
   validate: (b) => {
@@ -18,4 +18,4 @@ serve<In, { summary: string }>({
     if (!s) throw new Fail('upstream_error', 502);
     return { summary: s };
   },
-});
+};

@@ -1,4 +1,4 @@
-import { serve, str, list, jsonOf, cut, INJECTION_NOTE, Fail } from '../_shared/verso.ts';
+import { type Spec, str, list, jsonOf, cut, INJECTION_NOTE, Fail } from '../_shared/verso.ts';
 
 type Bk = { title: string; authors: string[] };
 type In = { interests: string[]; books: Bk[]; exclude: string[] };
@@ -20,7 +20,7 @@ async function openLibrary(title: string, author: string): Promise<{ isbn13?: st
   } catch { return null; }
 }
 
-serve<In, Out>({
+export const spec: Spec<In, Out> = {
   name: 'recommend', dailyCap: 5, maxTokens: 600,
   system: `Tu es libraire. Propose 5 livres réels (existants, publiés) à un lecteur, à partir de ses centres d'intérêt et de livres qu'il a aimés. Ne propose rien de la liste d'exclusion. Varie les auteurs. Pour chaque livre, une raison courte et concrète liée à ce que le lecteur a aimé. ${INJECTION_NOTE} Format : {"books":[{"title": string, "authors":[string], "why": string (240 caractères max)}]}.`,
   validate: (b) => {
@@ -50,4 +50,4 @@ serve<In, Out>({
     if (!out.length) throw new Fail('upstream_error', 502);
     return { books: out };
   },
-});
+};

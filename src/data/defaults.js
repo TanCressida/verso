@@ -1,3 +1,4 @@
+export const DEFAULT_API_BASE = 'https://juttmusayffocflnpzhs.supabase.co/functions/v1/verso';
 export const DEFAULT_SETTINGS = {
   id: 'main',
   goalHistory: [{ fromWeek: 0, weekly: 210 }],
@@ -8,7 +9,7 @@ export const DEFAULT_SETTINGS = {
   defaultSupport: 'paper', citationStyle: 'apa', langs: ['fr', 'en'], simpleMode: false,
   ai: { define: false, test: false, resume: false, recommend: false },
   aiConfirm: 'sensitive', recoThreshold: 85, aiDailyCap: 50, aiLogDays: 180,
-  apiToken: '', apiBase: '',
+  apiToken: '', apiBase: DEFAULT_API_BASE,
   backupDay: 1, suggestAfter: 30, congrats: 'normal', onboarded: false,
 };
 

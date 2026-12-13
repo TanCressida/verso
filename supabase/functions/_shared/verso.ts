@@ -82,8 +82,8 @@ export function jsonOf(text: string): unknown {
   try { return JSON.parse(text.slice(a, b + 1)); } catch { throw new Fail('upstream_error', 502); }
 }
 
-export function serve<I, O>(spec: Spec<I, O>) {
-  Deno.serve(async (req) => {
+export function handler<I, O>(spec: Spec<I, O>) {
+  return async (req: Request): Promise<Response> => {
     const c = cors(req.headers.get('origin'));
     const reply = (status: number, body: unknown, extra: Record<string, string> = {}) =>
       new Response(JSON.stringify(body), { status, headers: { ...c.headers, 'content-type': 'application/json', ...extra } });
@@ -121,6 +121,18 @@ export function serve<I, O>(spec: Spec<I, O>) {
       if (e instanceof Fail) return fail(e.code, e.status, e.code === 'rate_limited' ? { 'Retry-After': '30' } : {});
       return fail('internal', 500);
     }
+  };
+}
+
+/** Une seule fonction Supabase, 4 routes : le dernier segment de l'adresse choisit la fonction. */
+// deno-lint-ignore no-explicit-any
+export function serveAll(specs: Record<string, Spec<any, any>>) {
+  const handlers = Object.fromEntries(Object.entries(specs).map(([k, v]) => [k, handler(v)]));
+  Deno.serve((req) => {
+    const last = new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? '';
+    const h = handlers[last];
+    if (h) return h(req);
+    return new Response(JSON.stringify({ ok: false, error: { code: 'invalid_input' } }), { status: 404, headers: { 'content-type': 'application/json' } });
   });
 }
 
