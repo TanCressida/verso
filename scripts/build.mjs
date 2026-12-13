@@ -39,7 +39,7 @@ async function stamp() {
   const h = createHash('sha256');
   for (const f of files) { h.update(f); h.update(await readFile(f)); }
   const version = h.digest('hex').slice(0, 12);
-  const list = files.map((f) => './' + f.slice(out.length + 1).replaceAll('\\', '/'));
+  const list = files.map((f) => './' + f.slice(out.length + 1).replaceAll('\\', '/')).filter((f) => !f.startsWith('./splash/') && !f.endsWith('.map'));
   const sw = (await readFile(join(out, 'sw.js'), 'utf8'))
     .replace('__VERSION__', version)
     .replace('__PRECACHE__', JSON.stringify(list));

@@ -1,6 +1,6 @@
 # Verso : direction artistique (13 déc. 2026)
 
-Parti pris : une application d'objet, pas de gadget. Le livre fournit la couleur de la pièce, Apple fournit la typographie et le mouvement, un seul rouge fournit le geste (le signet). Cible technique : Safari iOS 18 minimum, iOS 26 supposé. Version d'iOS de l'iPhone de Leroy à confirmer.
+Parti pris : le livre fournit la couleur de la pièce, Apple la typographie et le mouvement, un seul rouge le geste (le signet). Cible : Safari iOS 18 minimum, iOS 26 supposé. Version d'iOS de l'iPhone de Leroy à confirmer.
 
 ## 1. Critique des maquettes actuelles
 
@@ -14,13 +14,12 @@ Parti pris : une application d'objet, pas de gadget. Le livre fournit la couleur
 - Un seul rayon (28 px) partout, aucune hiérarchie de matières.
 - Anneau de progression, quatre boutons (−10, −1, +1, +10), onglet actif en pilule bleue avec libellé seul : patrons de fitness ou d'Android.
 - Fausses couvertures illustrées (lune, collines) : à remplacer par des couvertures réelles ou un gabarit typographique.
-- Icônes : livre ouvert avec ruban jaune (cliché) et V sur page (lu comme une icône de fichier).
+- Icônes : livre ouvert à ruban jaune (cliché) et V sur page (icône de fichier).
 
 **Ce qui est réussi, à garder**
 - Le ton des textes (« Rien lu hier. Ta semaine reste ouverte. »), sans reproche.
 - Les chiffres tabulaires, les cibles de 44 pt, la saisie en un geste.
 - L'idée du bilan où chaque livre est une barre : la meilleure idée visuelle, à pousser.
-- L'écran de scan, sobre et sombre.
 
 **Emprunts**
 - Apple Livres : la couverture commande l'écran, New York réservé au contenu des livres.
@@ -29,7 +28,7 @@ Parti pris : une application d'objet, pas de gadget. Le livre fournit la couleur
 - Flighty : une donnée devenue un bel objet, un chiffre dominant.
 - Halide : la saisie tactile (règle).
 - Journal, Day One, Stoic : des marges généreuses, le passage du jour en grande serif.
-- Bear : une hiérarchie dense avec un seul rouge. Craft : des rayons concentriques, des zooms continus.
+- Bear : un seul rouge. Craft : des rayons concentriques.
 - Opal et Streaks : un gros chiffre arrondi, un bouton unique (sans série).
 
 ## 2. Système typographique 100% Apple
@@ -93,7 +92,7 @@ Accent unique : **Signet**, un rouge de ruban de reliure. Il sert aux actions de
 | Sur signet | #FFFFFF | #1A0804 | 5,35:1 / 6,9:1 |
 | Alerte (texte uniquement, jamais en aplat) | #B3261E | #FF8A80 | 5,9:1 / 8,6:1 |
 
-Tous les couples de texte dépassent 4,5:1 (calcul WCAG 2.2 sur les valeurs ci-dessus).
+Tous les couples de texte dépassent 4,5:1 (WCAG 2.2, calculé).
 
 **Teinte par livre.** Extraite une fois à l'ajout de la couverture, stockée avec le livre.
 
@@ -113,14 +112,14 @@ const t=b.reduce((m,o)=>o.w>m.w?o:m);return t.w<.02?{h:250,c:0}:{h:t.h/t.w,c:Mat
 body{background:linear-gradient(180deg,var(--room),var(--bg) 26rem) no-repeat,var(--bg)}
 ```
 
-Encre 2 sur `--room` : 5,4:1 minimum sur 18 teintes testées. Aucun texte ne se pose directement sur `--room2` (ombres, filets et pastilles seulement). Couverture sans couleur (noir, blanc) : teinte neutre, la pièce reste grise.
+Encre 2 sur `--room` : 5,4:1 minimum sur 18 teintes testées. Aucun texte ne se pose directement sur `--room2` (ombres, filets et pastilles seulement). Couverture sans couleur : teinte neutre.
 
 **Matières.**
 - Barres vitrées : `background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(20px) saturate(1.8)` (avec préfixe `-webkit-`), filet `box-shadow:0 0 0 .5px var(--line)`.
 - Clair, élévation 1 : `0 0 0 .5px rgba(14,14,16,.08),0 1px 2px rgba(14,14,16,.05),0 6px 16px -4px rgba(14,14,16,.08)`. Feuille : `0 -12px 40px rgba(14,14,16,.12)`.
 - Sombre : aucune ombre, surface plus claire et `inset 0 .5px 0 rgba(255,255,255,.08)`.
 - Couverture : `0 0 0 .5px rgba(0,0,0,.18),0 1px 1px rgba(0,0,0,.12),0 12px 24px -8px oklch(.4 var(--c) var(--h)/.5)` et reflet de reliure à gauche (dégradé de 8% de la largeur).
-- Filets de 0,5 px : à valider sur appareil 3x. Repli : 1 px à 12% d'opacité.
+- Filets de 0,5 px : à valider en 3x, repli 1 px à 12%.
 
 **Rayons concentriques** (rayon intérieur = rayon extérieur − marge, minimum 4) : couverture 6, contrôle 10, rangée 16, carte 24, feuille 32, capsule 999. Une carte de 24 avec marge de 16 contient des éléments de 8.
 
@@ -171,10 +170,10 @@ Ressorts calculés (masse 1, `response` = période) et échantillonnés en `line
 --ease-out:cubic-bezier(.22,1,.36,1);--ease-in:cubic-bezier(.4,0,1,1);--ease-io:cubic-bezier(.65,0,.35,1)}
 ```
 
-Durées hors ressort : sortie 150 ms (`ease-in`), fondu 200 ms (`ease-out`), teinte et fond 450 ms (`ease-io`).
+Hors ressort : sortie 150 ms (`ease-in`), fondu 200 ms (`ease-out`), teinte 450 ms (`ease-io`).
 
 **Transitions signatures**
-1. **Couverture vers fiche.** `document.startViewTransition()` (Safari 18). On pose `view-transition-name:cover` sur la couverture touchée juste avant, on le retire sur `transition.finished`. `::view-transition-group(cover){animation-duration:380ms;animation-timing-function:var(--open);overflow:clip;border-radius:6px}`. Le ratio 2:3 est constant, donc sans déformation. La teinte `--h` et `--c` glisse en parallèle. Repli : FLIP avec `el.animate([...],{duration:380,easing:'var(--open)'})`. Le support de `view-transition-class` et des types est à vérifier sur l'appareil.
+1. **Couverture vers fiche.** `document.startViewTransition()` (Safari 18). On pose `view-transition-name:cover` sur la couverture touchée juste avant, on le retire sur `transition.finished`. `::view-transition-group(cover){animation-duration:380ms;animation-timing-function:var(--open);overflow:clip;border-radius:6px}`. Ratio 2:3 constant, sans déformation. La teinte `--h` et `--c` glisse en parallèle. Repli : FLIP avec `el.animate([...],{duration:380,easing:'var(--open)'})`. Le support de `view-transition-class` et des types est à vérifier sur l'appareil.
 2. **Saisie.** La feuille monte en `sheet`, fond assombri à 32% d'encre, pastille de couverture issue de la couverture du livre. Fermeture par glisser vers le bas : seuil de 25% de la hauteur ou 0,5 px/ms, relâchement en `std` avec la vitesse du doigt.
 3. **Complétion de semaine.** Le ruban atteint 100% en `std`, le chiffre passe de 700 à 800 de graisse, un reflet de satin traverse le ruban en 700 ms (`background-position`), un retour haptique, rien d'autre.
 4. **Listes.** Décalage de 30 ms par ligne, 8 lignes maximum, `translateY(12px)` et opacité en `std`, uniquement à la première apparition de la session (`@starting-style`).
@@ -197,28 +196,28 @@ export const tick=()=>h.click(); // uniquement dans un gestionnaire de geste
 ## 6. Écrans clés
 
 **Accueil** (le plus important). Fond : `--room` en dégradé vertical de 26 rem, sous la barre d'état.
-- Zone haute : date en note ink2 (« dimanche 13 déc. »), grand titre « Bon après-midi », bouton réglages vitré de 44 en haut à droite. Sous-titre en corps ink2.
+- Zone haute : date en note ink2 (« dimanche 13 déc. »), grand titre « Bon après-midi », bouton réglages vitré de 44 à droite, sous-titre ink2.
 - Héros : défilement horizontal à crans (`scroll-snap-type:x mandatory`) des livres en cours. Couverture de 148x222 à gauche, colonne à droite : titre New York 600 de 22 (3 lignes max), auteur en sous-titre, « p. 142 sur 318 » en SF Mono. Défiler d'un livre à l'autre change la pièce (voir les moments).
 - Ruban de progression sur toute la largeur de 353 : piste à 8 de haut, remplissage Signet, extrémité en queue d'aronde (`clip-path:polygon(0 0,100% 0,calc(100% - 6px) 50%,100% 100%,0 100%)`).
-- Bouton primaire encre de 54 de haut, capsule, « Noter ma lecture ». Dessous, un lien de 44 : « Ajouter une séance d'hier ». Deux appuis suffisent : bouton, puis « Enregistrer » (minutes préremplies avec la dernière durée).
+- Bouton primaire encre de 54 de haut, capsule, « Noter ma lecture ». Dessous, un lien de 44 : « Ajouter une séance d'hier ». Deux appuis : bouton, puis « Enregistrer » (minutes préremplies avec la dernière durée).
 - « Cette semaine » : seul bloc en surface de carte (rayon 24, marge 16). Titre en headline, à droite « 98 / 150 min » en SF Rounded 600 de 22, ruban, puis 7 dos de livres (barres de 8 de large, hauteur proportionnelle aux minutes, 48 maximum, jour sans lecture : filet de 4). Le jour courant est cerclé de Signet. Note : « 11 jours sur 14 ». Aucune remise à zéro visible.
 - « Un passage » : sans carte, filet haut, citation en New York 20, référence en SF Mono.
 - « À lire ensuite » : couvertures de 96x144, gouttière 12, la dernière dépasse de 24.
 - Barre d'onglets vitrée en capsule (hauteur 64, marges 12, rayon 32), quatre icônes SVG de trait 1,75 avec libellés visibles.
-- Vide : à la place du héros, un gabarit de couverture en filet pointillé et « Quel livre ouvres-tu ? » avec « Ajouter un livre » et « Scanner un code-barres ». Chargement : squelette de la couverture, de deux lignes et du ruban. Erreur : ligne discrète sous le titre, icône en trait, « L'export n'a pas pu se faire. Tes données sont intactes sur cet iPhone. » et « Réessayer », jamais bloquant. Reprise après absence : « Content de te revoir. On reprend page 142. »
+- Vide : à la place du héros, un gabarit de couverture en filet pointillé et « Quel livre ouvres-tu ? » avec « Ajouter un livre » et « Scanner un code-barres ». Chargement : squelette de la couverture, de deux lignes et du ruban. Erreur : ligne discrète sous le titre, « L'export n'a pas pu se faire. Tes données sont intactes sur cet iPhone. » et « Réessayer », jamais bloquant. Reprise après absence : « Content de te revoir. On reprend page 142. »
 - Sombre : fond #0B0B0D, pièce à L 0,26, surfaces #161618, ruban #FF6A4D, ombres supprimées.
 
 **Fiche d'un livre.** Pièce teintée plein écran en haut. Couverture centrée de 176x264, légère parallaxe au scroll (translateY 0,15x, désactivée si mouvement réduit). Titre New York 700 de 34, auteur en sous-titre, pastille d'état. Trois repères dans un seul bloc séparé par des filets : page, temps lu, date de début (aucune date de fin estimée). Contrôle segmenté Citations, Mots, Notes (pastille glissante en `snap`). Citations : bloc typographique, texte New York 20, référence en SF Mono, guillemets français en New York 600 à 40% d'opacité. Barre d'action vitrée en bas : « Noter ». Lectures multiples : rangée « 2 lectures ». Abandon : « Ranger pour plus tard » dans le menu. Vide : « Aucune citation. Photographie un passage. » avec le geste. Couverture absente : gabarit typographique teinté par un hachage du titre.
 
 **Saisie d'une séance.** Feuille de 62% de hauteur, extensible. En-tête : pastille de couverture et titre. Minutes en chiffre héros (SF Rounded 700, 76), sous une règle horizontale glissante (un cran par minute, trait long tous les 5). Raccourcis 5, 10, 20, 30 en capsules de 44. Rangées : « Page atteinte » (facultative, clavier numérique `inputmode="numeric"`), date (« Aujourd'hui », « Hier », choix natif), support (papier, audio, liseuse) en contrôle segmenté. Bouton « Enregistrer » encre de 54, ancré au-dessus de la zone de sécurité. Page inférieure à la précédente : message « Tu étais page 142 », sans blocage.
 
-**Bibliothèque.** Grand titre « Livres », champ de recherche vitré qui se révèle en tirant. Contrôle segmenté En cours, À lire, Lus, Rangés. Grille de 3 colonnes (couvertures de 109,7 de large, gouttière 12) ou liste (couverture 48x72, titre, filet de progression). Tri par menu. Chaque couverture porte son filet intérieur de 0,5 px. Squelette en grille. Vide : une phrase et « Ajouter un livre ».
+**Bibliothèque.** Grand titre « Livres », recherche vitrée révélée en tirant. Segments En cours, À lire, Lus, Rangés. Grille de 3 colonnes (couvertures de 109,7, gouttière 12) ou liste (couverture 48x72, titre, filet de progression). Filet intérieur de 0,5 px sur chaque couverture. Squelette en grille. Vide : une phrase et « Ajouter un livre ».
 
 **Mur de couvertures.** Grille de 5 colonnes (65,8 de large, gouttière 6) classée par date de fin. Emplacements restants de l'objectif annuel en filets, qui se remplissent au fil de l'année. Fond neutre sur cet écran. Vide : « Ton mur commence avec le premier livre terminé. »
 
-**Bilan de la semaine.** Titre « Semaine du 7 au 13 déc. », chiffre héros (minutes), ruban complet, 7 dos de livres, livres touchés (3 couvertures), passage de la semaine. Comparaison affichée seulement si elle est positive. Clôture : « Une nouvelle semaine s'ouvre lundi. »
+**Bilan de la semaine.** Titre « Semaine du 7 au 13 déc. », chiffre héros (minutes), ruban complet, 7 dos de livres, livres touchés (3 couvertures), passage de la semaine. Comparaison seulement si positive. Clôture : « Une nouvelle semaine s'ouvre lundi. »
 
-**Bilan de l'année.** « 9 livres » en SF Rounded 700, puis pages et minutes. Livres en dos : largeur proportionnelle au nombre de pages, hauteur à la durée de lecture, teinte de chaque dos issue de sa couverture. Histogramme mensuel en 12 filets. Citation de l'année. Vide : « Ton année commence au premier livre. »
+**Bilan de l'année.** « 9 livres » en SF Rounded 700, puis pages et minutes. Livres en dos : largeur proportionnelle au nombre de pages, hauteur à la durée de lecture, teinte de chaque dos issue de sa couverture. Mois en 12 filets. Citation de l'année. Vide : « Ton année commence au premier livre. »
 
 **Première ouverture.** Fond #0B0B0D. Le ruban descend du haut en `open`, puis le mot « Verso » apparaît en New York 600 de 48, et une phrase : « Ton carnet de lecture, sur cet iPhone. » Un bouton « Commencer ». Trois choix sur une seule feuille, tous passables : objectif hebdomadaire (60, 90, 150 min, « 5 min comptent »), premier livre (scan, titre, plus tard), rappel facultatif (heure). Hors mode autonome : consigne « Ajouter à l'écran d'accueil » avec le pictogramme de partage. Puis `navigator.storage.persist()` et une ligne : « Exporte de temps en temps : tes données vivent sur cet iPhone. »
 
@@ -235,7 +234,7 @@ export const tick=()=>h.click(); // uniquement dans un gestionnaire de geste
 - Fraunces, Inter, toute police à charger ; italique d'emphase ; mot de titre surligné ou en couleur.
 - Boutons biseautés, dégradés de bouton, ombres colorées de plus de 12% d'opacité sur des éléments d'interface.
 - Cartes empilées, tuiles pastel à icône, portrait illustré, emoji, illustrations de lune, de collines ou d'étoiles.
-- Anneau de progression, séries, badges, confettis, mascotte, minuteur imposé, estimation de date de fin.
+- Anneau de progression, séries, badges, confettis, mascotte, minuteur imposé, date de fin estimée.
 - Tout rayon non concentrique.
 - Animation de plus de 450 ms, rebond de plus de 12%, flou animé, parallaxe qui bouge sans geste.
 - Texte coloré par la teinte du livre, rouge Signet en aplat de fond, rouge utilisé pour une erreur.

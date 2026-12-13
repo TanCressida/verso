@@ -1,0 +1,61 @@
+/* Verso : jetons. Typographie 100% Apple, un seul accent (Signet), la teinte du livre donne la pièce. */
+@property --h { syntax: '<number>'; inherits: true; initial-value: 250; }
+@property --c { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+:root {
+  color-scheme: light dark;
+  --ui: -apple-system, system-ui, sans-serif;
+  --serif: ui-serif, "New York", Charter, Georgia, serif;
+  --round: ui-rounded, "SF Pro Rounded", var(--ui);
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --bg: #F4F4F2; --surface: #FFFFFF; --fill: #EBEBE8;
+  --ink: #0E0E10; --ink2: #5C5C63; --ink3: #85858D;
+  --line: rgba(14,14,16,.12);
+  --signet: #C9301C; --on-signet: #FFFFFF; --alert: #B3261E;
+  --room: oklch(.96 min(var(--c), .035) var(--h));
+  --room2: oklch(.91 min(var(--c), .06) var(--h));
+  --glass: color-mix(in srgb, var(--bg) 72%, transparent);
+  --e1: 0 0 0 .5px rgba(14,14,16,.08), 0 1px 2px rgba(14,14,16,.05), 0 6px 16px -4px rgba(14,14,16,.08);
+  --e-sheet: 0 -12px 40px rgba(14,14,16,.12);
+  --scrim: rgba(14,14,16,.32);
+
+  --r-cover: 6px; --r-ctl: 10px; --r-row: 16px; --r-card: 24px; --r-sheet: 32px; --r-pill: 999px;
+  --m: 20px; --g: 12px;
+  --tabbar-h: 64px;
+
+  --snap: linear(0,.063,.187,.31,.443,.548,.648,.721,.787,.834,.875,.906,.928,.946,.959,.97,.977,.983,.987,.99,.993,.995,1);
+  --tap: linear(0,.056,.167,.305,.449,.585,.717,.815,.893,.951,.992,1.021,1.035,1.042,1.043,1.04,1.035,1.028,1.022,1.016,1.011,1.007,1);
+  --std: linear(0,.035,.107,.199,.299,.399,.493,.579,.654,.72,.776,.826,.864,.895,.92,.94,.956,.968,.977,.984,.989,.993,1);
+  --open: linear(0,.033,.104,.195,.295,.394,.488,.574,.654,.72,.776,.822,.861,.893,.918,.94,.955,.967,.977,.984,.989,.993,1);
+  --sheet: linear(0,.044,.136,.252,.379,.494,.598,.692,.766,.827,.877,.914,.942,.963,.978,.988,.995,1,1.002,1.004,1.004,1.004,1);
+  --pop: linear(0,.085,.262,.487,.69,.87,.994,1.077,1.115,1.123,1.111,1.087,1.061,1.036,1.014,.999,.99,.985,.985,.986,.99,.993,1);
+  --land: linear(0,.085,.261,.468,.666,.831,.953,1.033,1.076,1.092,1.089,1.075,1.056,1.037,1.021,1.008,.999,.994,.992,.992,.993,.994,1);
+  --tight: linear(0,.061,.172,.299,.433,.542,.636,.72,.782,.831,.873,.903,.926,.945,.958,.968,.977,.982,.987,.99,.993,.995,1);
+  --ease-out: cubic-bezier(.22,1,.36,1); --ease-in: cubic-bezier(.4,0,1,1); --ease-io: cubic-bezier(.65,0,.35,1);
+  transition: --h 450ms var(--ease-io), --c 450ms var(--ease-io);
+}
+@supports not (transition-timing-function: linear(0,1)) {
+  :root { --snap: var(--ease-out); --tap: var(--ease-out); --std: var(--ease-out); --open: var(--ease-out); --sheet: var(--ease-out); --pop: var(--ease-out); --land: var(--ease-out); --tight: var(--ease-out); }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #0B0B0D; --surface: #161618; --fill: #232326; --ink: #F5F5F7; --ink2: #A2A2AA; --ink3: #6E6E76;
+    --line: rgba(255,255,255,.14); --signet: #FF6A4D; --on-signet: #1A0804; --alert: #FF8A80;
+    --room: oklch(.26 min(var(--c), .06) var(--h)); --room2: oklch(.32 min(var(--c), .08) var(--h));
+    --e1: inset 0 .5px 0 rgba(255,255,255,.08); --e-sheet: inset 0 .5px 0 rgba(255,255,255,.1); --scrim: rgba(0,0,0,.5); }
+}
+:root[data-theme="dark"] { --bg: #0B0B0D; --surface: #161618; --fill: #232326; --ink: #F5F5F7; --ink2: #A2A2AA; --ink3: #6E6E76;
+  --line: rgba(255,255,255,.14); --signet: #FF6A4D; --on-signet: #1A0804; --alert: #FF8A80;
+  --room: oklch(.26 min(var(--c), .06) var(--h)); --room2: oklch(.32 min(var(--c), .08) var(--h));
+  --e1: inset 0 .5px 0 rgba(255,255,255,.08); --e-sheet: inset 0 .5px 0 rgba(255,255,255,.1); --scrim: rgba(0,0,0,.5); color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+
+/* Texte plus épais (repli de « Texte en gras ») */
+:root[data-bold="1"] { --w-regular: 500; --w-medium: 600; --w-semi: 700; }
+:root { --w-regular: 400; --w-medium: 500; --w-semi: 600; --w-bold: 700; }
+
+/* Réduire les animations : ressorts sans rebond, durées plafonnées */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) { --snap: var(--tight); --tap: var(--tight); --std: var(--tight); --open: var(--tight); --sheet: var(--tight); --pop: var(--tight); --land: var(--tight); }
+}
+:root[data-motion="reduced"] { --snap: var(--tight); --tap: var(--tight); --std: var(--tight); --open: var(--tight); --sheet: var(--tight); --pop: var(--tight); --land: var(--tight); }

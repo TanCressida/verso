@@ -112,7 +112,10 @@ export function weekSummary(sessions, settings, w) {
 export function recentWeeks(sessions, settings, t, n = 8) {
   const w0 = weekStart(t);
   const out = [];
-  for (let i = n; i >= 1; i--) out.push(weekSummary(sessions, settings, w0 - 7 * i));
+  const liv = sessions.filter(live);
+  if (!liv.length) return out;
+  const first = weekStart(Math.min(...liv.map((x) => x.day)));
+  for (let i = n; i >= 1; i--) if (w0 - 7 * i >= first) out.push(weekSummary(sessions, settings, w0 - 7 * i));
   return out;
 }
 

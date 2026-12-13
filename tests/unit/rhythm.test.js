@@ -228,13 +228,16 @@ test('puce suggérée : médiane des 7 dernières séances, défaut 20', () => {
   assert.equal(suggestedChip(ss2), 10);
 });
 
-test('recentWeeks : 8 semaines closes avant la semaine courante', () => {
+test('recentWeeks : semaines closes, à partir de la 1ère lecture', () => {
   const ss = [sess(MON - 7, 210), sess(MON - 14, 100)];
   const r = recentWeeks(ss, {}, MON + 2, 8);
-  assert.equal(r.length, 8);
-  assert.equal(r[7].weekStart, MON - 7);
-  assert.equal(r[7].accomplished, true);
-  assert.equal(r[6].accomplished, false);
+  assert.equal(r.length, 2);
+  assert.equal(r[1].weekStart, MON - 7);
+  assert.equal(r[1].accomplished, true);
+  assert.equal(r[0].accomplished, false);
+  assert.equal(recentWeeks([], {}, MON + 2, 8).length, 0);
+  const longue = recentWeeks([sess(MON - 70, 30)], {}, MON + 2, 8);
+  assert.equal(longue.length, 8);
 });
 
 test('rhythmAt : jour accompli ne compte plus dans les jours restants', () => {
