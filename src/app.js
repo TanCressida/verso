@@ -33,6 +33,13 @@ export async function init({ idb } = {}) {
   await reload();
   app.ready = true;
   app.repo.purge().catch(() => {});
+  // Le journal IA garde le texte exact des envois : on ne le garde que le temps réglé.
+  (async () => {
+    const lim = new Date(Date.now() - (app.settings.aiLogDays || 180) * 86400000).toISOString();
+    for (const l of await app.repo.list('aiLog', { withDeleted: true })) if (l.at < lim) await app.repo.remove('aiLog', l.id);
+  })().catch(() => {});
+  // Stockage persistant : redemandé à chaque ouverture tant qu'il n'est pas accordé (sans bloquer).
+  try { if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then((p) => (p ? null : navigator.storage.persist())).catch(() => {}); } catch {}
 }
 
 export async function reload() {
@@ -64,7 +71,7 @@ export function bookStats(book) {
   const rd = currentReading(book.id);
   const cur = rd ? ss.filter((s) => s.readingId === rd.id) : [];
   const minutes = ss.reduce((a, s) => a + s.minutes, 0);
-  const lastPage = cur.map((s) => s.pageTo).find((p) => Number.isFinite(p)) ?? null;
+  const lastPage = cur.filter((s) => Number.isFinite(s.pageTo)).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : a.at < b.at ? 1 : -1)).map((s) => s.pageTo)[0] ?? null;
   const percent = book.pageCount && lastPage ? Math.min(100, Math.round((lastPage / book.pageCount) * 100)) : book.status === 'finished' ? 100 : 0;
   return { minutes, lastPage, percent, sessions: ss.length, reading: rd };
 }
@@ -114,7 +121,10 @@ export function findDuplicate(draft) {
 }
 export async function saveBook(draft, { cover } = {}) {
   if (!draft.title) throw new Error('Titre manquant');
-  const book = await app.repo.save('books', { ...draft, titleKey: titleKey(draft.title) });
+  // Une fiche en mémoire peut être périmée : la couverture ne se change que par setCover, on garde donc celle du stockage.
+  const fresh = draft.id ? await app.repo.get('books', draft.id) : null;
+  const keep = fresh ? { coverMediaId: fresh.coverMediaId, coverSource: fresh.coverSource, coverStatus: fresh.coverStatus } : {};
+  const book = await app.repo.save('books', { ...draft, ...keep, titleKey: titleKey(draft.title) });
   if (cover) await setCover(book.id, cover);
   if (book.status === 'reading' && !currentReading(book.id)) await app.repo.save('readings', { bookId: book.id, ordinal: 1, state: 'reading', startedOn: todayIso(), format: book.format });
   await touchChanges(); await reload();
@@ -124,9 +134,10 @@ export async function setCover(bookId, { blob, mime = 'image/jpeg', w, h, source
   const old = (await app.repo.listBy('media', 'owner', ['book', bookId])).filter((m) => m.kind === 'cover');
   for (const m of old) await app.repo.softDelete('media', m.id).catch(() => {});
   const m = await app.repo.save('media', { kind: 'cover', ownerKind: 'book', ownerId: bookId, mime, w, h, bytes: blob.size, sha256: sha256 || String(blob.size), blob }, { event: false });
-  const b = bookById(bookId) || (await app.repo.get('books', bookId));
+  const b = await app.repo.get('books', bookId);
   await app.repo.save('books', { ...b, coverMediaId: m.id, coverSource: source, coverStatus: 'ok' });
   media.delete(bookId);
+  await reload();
 }
 const media = new Map();
 export async function coverUrl(book) {
@@ -165,7 +176,13 @@ export async function deleteBook(id) { const r = await app.repo.softDelete('book
 export async function undoDelete(store, id) { await app.repo.restore(store, id); await reload(); }
 
 /* ---------- Séances ---------- */
-export async function addSession({ bookId = null, minutes, pageTo, day, support, mood, at }) {
+let sessionLock = Promise.resolve();
+export function addSession(args) {
+  const run = sessionLock.then(() => addSessionNow(args));
+  sessionLock = run.catch(() => {});
+  return run;
+}
+async function addSessionNow({ bookId = null, minutes, pageTo, day, support, mood, at }) {
   const v = validateMinutes(minutes);
   if (!v.ok) throw Object.assign(new Error('Minutes invalides'), { code: v.reason });
   const when = at || nowIso();
@@ -194,7 +211,12 @@ export async function saveQuote(q) {
 }
 export async function deleteQuote(id) { const r = await app.repo.softDelete('quotes', id); await touchChanges(); await reload(); return r; }
 export async function saveWord(w) {
-  const out = await app.repo.save('words', { box: 0, lang: 'fr', definitionOrigin: 'user', ...w, termKey: foldKey(w.term) });
+  const lang = w.lang || 'fr', termKey = foldKey(w.term);
+  // L'index [lang, termKey] inclut les mots supprimés : un mot supprimé puis ressaisi reprend sa fiche.
+  const same = (await app.repo.listBy('words', 'langTerm', [lang, termKey], { withDeleted: true })).find((x) => x.id !== w.id);
+  if (same && !same.deletedAt) throw Object.assign(new Error('Mot déjà noté'), { code: 'duplicate', existingId: same.id });
+  const base = same ? { ...same, deletedAt: null, deletedWith: undefined } : { box: 0, definitionOrigin: 'user' };
+  const out = await app.repo.save('words', { ...base, lang, ...w, id: w.id || (same && same.id), termKey });
   await touchChanges(); await reload(); return out;
 }
 export async function deleteWord(id) { const r = await app.repo.softDelete('words', id); await touchChanges(); await reload(); return r; }

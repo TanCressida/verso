@@ -101,6 +101,11 @@ export function homeScreen() {
 function conditionalCard(r, t, books) {
   const idx = minutesByDay();
   // 1. Rattrapage : hier sans note, après un jour vide, si on lisait la veille de la veille
+  if ((app.meta.changesSinceBackup || 0) >= (app.settings.suggestAfter || 30)) {
+    return h('section', { class: 'card stack', 'aria-label': 'Sauvegarde' },
+      h('p', { class: 'headline' }, app.meta.lastBackupAt ? 'Ta dernière sauvegarde date. Tes données vivent sur cet iPhone.' : 'Aucune sauvegarde pour l\'instant. Tes données vivent sur cet iPhone.'),
+      h('div', { class: 'chips' }, h('a', { class: 'chip', href: '#/reglages/donnees' }, 'Sauvegarder maintenant')));
+  }
   const y = t - 1;
   if (!(idx.get(y) > 0) && app.sessions.length > 3 && (idx.get(y - 1) > 0 || idx.get(y - 2) > 0) && r.dayMinutes === 0 && !sessionStorage.getItem('verso.catch.' + y)) {
     const card = h('section', { class: 'card stack', 'aria-label': 'Rattrapage' }, h('p', { class: 'headline' }, 'Rien noté hier. Tu as lu sans le noter ?'));

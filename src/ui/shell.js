@@ -1,6 +1,6 @@
 // Coque : routage par hash, onglets, feuilles, toasts, teinte, transitions de vue.
 import { h, $, clear, icon, append } from './dom.js';
-import { app, onChange } from '../app.js';
+import { app, onChange, today } from '../app.js';
 
 const TABS = [['/', 'Accueil', 'home'], ['/livres', 'Livres', 'books'], ['/citations', 'Citations', 'quote'], ['/mots', 'Mots', 'word'], ['/bilan', 'Bilan', 'chart']];
 const routes = [];
@@ -13,11 +13,15 @@ const reducedMotion = () => document.documentElement.dataset.motion === 'reduced
 
 export function mountShell(root) {
   screenEl = h('main', { id: 'screen', tabindex: '-1' });
-  tabbarEl = h('nav', { id: 'tabbar', 'aria-label': 'Navigation principale' }, TABS.map(([p, label, ic]) => h('a', { href: '#' + p, 'data-path': p }, icon(ic), h('span', null, label))));
+  tabbarEl = h('nav', { id: 'tabbar', 'aria-label': 'Navigation principale' }, TABS.map(([p, label, ic]) => h('a', { href: '#' + p, 'data-path': p, 'aria-label': label }, icon(ic), h('span', { 'aria-hidden': 'true' }, label))));
   sheetsEl = h('div', { id: 'sheets' });
   toastEl = h('div', { id: 'toast', role: 'status', 'aria-live': 'polite' });
   append(root, [screenEl, tabbarEl, sheetsEl, toastEl]);
   addEventListener('hashchange', () => navigateRender(true));
+  let shownDay = today();
+  const refreshDay = () => { const d = today(); if (d !== shownDay) { shownDay = d; if (!sheetStack.length) renderCurrent(false); } };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
+  setInterval(refreshDay, 60000);
   addEventListener('popstate', (e) => { if (pendingBack) { flushGo(); return; } if (sheetStack.length && !(history.state && history.state.sheet >= sheetStack.length)) closeTop(true); });
   onChange(() => { if (app.ready) renderCurrent(false); });
   navigateRender(false);
@@ -52,7 +56,7 @@ export function renderCurrent(focus) {
   const scroll = !focus && p === current.path ? window.scrollY : 0;
   const prev = current;
   current = { path: p, params: m.params };
-  if (focus && p !== prev.path) clear(toastEl);
+  if (focus && p !== prev.path && !toastEl.querySelector('button')) clear(toastEl);
   let node;
   try { node = m.r.fn(...m.params); } catch (e) { console.error(e); node = h('div', { class: 'screen' }, h('p', { class: 'err', role: 'alert' }, 'Cet écran n\'a pas pu s\'afficher. Tes données sont intactes.')); }
   clear(screenEl);

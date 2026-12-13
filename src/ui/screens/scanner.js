@@ -6,8 +6,8 @@ import { tickDouble } from '../haptic.js';
 
 /** Scanner d'ISBN : caméra en direct (BarcodeDetector si présent, sinon décodeur maison), photo, ou saisie. */
 export function openScanner(onCode) {
-  let stream, timer, done = false;
-  const stop = () => { clearInterval(timer); stream && stream.getTracks().forEach((t) => t.stop()); };
+  let stream, timer, done = false, closed = false;
+  const stop = () => { closed = true; clearInterval(timer); stream && stream.getTracks().forEach((t) => t.stop()); };
   const found = (code, api) => { if (done) return; done = true; tickDouble(); stop(); api.close(); setTimeout(() => onCode(code), 250); };
   sheet({ title: 'Scanner un code-barres', onClose: stop, content: (body, api) => {
     const status = h('p', { class: 'hint', role: 'status' }, 'Place le code-barres du dos du livre dans le cadre.');
@@ -39,6 +39,7 @@ export function openScanner(onCode) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { status.textContent = 'La caméra n\'est pas disponible ici. Utilise la photo ou saisis l\'ISBN.'; video.hidden = true; return; }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+      if (closed) { stream.getTracks().forEach((t) => t.stop()); return; }
       video.srcObject = stream; await video.play().catch(() => {});
     } catch { status.textContent = 'Accès à la caméra refusé. Utilise la photo ou saisis l\'ISBN.'; video.hidden = true; return; }
     const det = 'BarcodeDetector' in window ? new BarcodeDetector({ formats: ['ean_13'] }) : null;

@@ -24,8 +24,8 @@ export function momentPhrase(r, ctx) {
   if (r.dayMinutes > 0) return `Noté. ${r.dayMinutes} min aujourd'hui, ${r.weekMinutes} sur ${r.goalEff} cette semaine.`;
   if (r.light) return `Semaine allégée : ${r.goalEff} min suffisent. Elle compte autant.`;
   if (r.suggestLight) return `Cette semaine est chargée. L'alléger à ${Math.round(r.goalWeek / 2 / 5) * 5} min la rendrait atteignable.`;
-  if (hour >= 22) return `Il est ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}. Cinq minutes comptent aussi.`;
   if (r.accomplished) return 'Ta semaine est accomplie. Lire reste un plaisir, rien n\'est à rattraper.';
+  if (hour >= 22) return `Il est ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}. Cinq minutes comptent aussi.`;
   if (hour < 12 && r.perDay > 0 && r.weekMinutes > 0) return `${r.perDay} minutes par jour suffisent à tenir la semaine.`;
   return `Bonjour${n}. Cette semaine : ${r.weekMinutes} min sur ${r.goalEff}.`;
 }

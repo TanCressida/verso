@@ -326,10 +326,19 @@ export async function importMerge(db, backup, blobs = new Map()) {
 export async function importReplace(db, backup, blobs = new Map()) {
   const names = DATA_STORES.concat('media');
   await run(db, names, 'readwrite', async (s, w) => {
+    // Les images locales et les réglages propres à l'appareil (jeton, adresse du service, interrupteurs IA) survivent au remplacement.
+    const oldMedia = new Map((await w(s.media.getAll())).map((m) => [m.id, m]));
+    const oldSettings = await w(s.settings.get('main'));
     for (const st of names) await w(s[st].clear());
     for (const st of names) for (const r of (st === 'media' ? backup.data.media : backup.data[st]) || []) {
-      await w(s[st].put(st === 'media' ? { ...r, blob: blobs.get(r.id) || null } : r));
+      if (st === 'media') await w(s[st].put({ ...r, blob: blobs.get(r.id) || (oldMedia.get(r.id) && oldMedia.get(r.id).blob) || null }));
+      else if (st === 'settings' && oldSettings && r.id === 'main') await w(s[st].put({ ...r, apiToken: oldSettings.apiToken || '', apiBase: oldSettings.apiBase || '', ai: oldSettings.ai || r.ai }));
+      else await w(s[st].put(r));
     }
+    // Images absentes du fichier (export JSON sans médias) : on garde celles dont le livre ou la citation existe encore.
+    const inBackup = new Set(((backup.data.media) || []).map((m) => m.id));
+    const owners = new Set([...(backup.data.books || []), ...(backup.data.quotes || [])].map((o) => o.id));
+    for (const [mid, m] of oldMedia) if (!inBackup.has(mid) && owners.has(m.ownerId) && m.blob) await w(s.media.put(m));
   });
 }
 

@@ -1,7 +1,7 @@
 import { h, clear, icon, append } from './dom.js';
 import { sheet, toast, go } from './shell.js';
 import { field, segmented } from './components.js';
-import { app, addSession, deleteSession, undoDelete, readingBooks, bookById, bookStats, today, rhythm, saveBook } from '../app.js';
+import { app, rhythmSessions, addSession, deleteSession, undoDelete, readingBooks, bookById, bookStats, today, rhythm, saveBook } from '../app.js';
 import { suggestedChip, validateMinutes, timerMinutes, CATCHUP_DAYS_BACK } from '../domain/rhythm.js';
 import { dayToISO, formatDay, dayName } from '../domain/time.js';
 import { SUPPORTS } from '../data/defaults.js';
@@ -16,7 +16,7 @@ const fmtClock = (ms) => { const s = Math.floor(ms / 1000); return `${String(Mat
 export function openSessionSheet(opts = {}) {
   const books = readingBooks();
   const t0 = getTimer();
-  const sessionsForChip = app.sessions;
+  const sessionsForChip = rhythmSessions().map((x) => ({ ...x, createdAt: Date.parse(x.createdAt) }));
   const state = {
     bookId: opts.bookId !== undefined ? opts.bookId : t0?.bookId ?? (books[0] ? books[0].id : null),
     minutes: opts.minutes ?? suggestedChip(sessionsForChip),
@@ -29,7 +29,7 @@ export function openSessionSheet(opts = {}) {
     state.minutes = Math.max(0, Math.min(600, Math.round(m)));
     state.confirmBig = false;
     minutesInput.value = state.minutes || '';
-    if (!fromRuler && ruler) { syncing = true; ruler.scrollTo({ left: Math.min(state.minutes, 120) * 10 + 5, behavior: 'smooth' }); setTimeout(() => (syncing = false), 350); }
+    if (!fromRuler && ruler) { syncing = true; ruler.scrollTo({ left: Math.min(state.minutes, 120) * 10 + 5, behavior: (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce') ? 'auto' : 'smooth' }); setTimeout(() => (syncing = false), 350); }
     updateSave();
   };
   const updateSave = () => {
@@ -75,8 +75,7 @@ export function openSessionSheet(opts = {}) {
     const daySel = h('select', { class: 'input', onchange: (e) => (state.day = Number(e.target.value)) }, dayOpts);
     const lastPage = state.bookId ? bookStats(bookById(state.bookId) || {}).lastPage : null;
     body.append(h('div', { class: 'stack' }, field(lastPage ? `Page atteinte (dernière : ${lastPage})` : 'Page atteinte', pageInput), field('Jour', daySel), h('div', { class: 'field' }, h('span', { class: 'label', id: 'sup-l' }, 'Support'), segmented(SUPPORTS, state.support, (v) => (state.support = v), 'Support de lecture'))));
-    msg = h('p', { class: 'err', role: 'alert' });
-    body.append(msg);
+    msg = h('p', { class: 'err', role: 'alert', style: { margin: '0 0 10px', textAlign: 'center' } });
     body._api = api;
   };
 
@@ -102,7 +101,7 @@ export function openSessionSheet(opts = {}) {
 
   const footer = (foot, api) => {
     saveBtn = h('button', { class: 'btn block', onclick: () => save(api) }, 'Enregistrer');
-    foot.append(saveBtn);
+    foot.append(msg, saveBtn);
     updateSave();
   };
 

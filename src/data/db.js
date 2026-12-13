@@ -76,7 +76,7 @@ export function run(db, storeNames, mode, fn) {
     const stores = Object.fromEntries(names.map((n) => [n, tx.objectStore(n)]));
     let out;
     tx.oncomplete = () => resolve(out);
-    tx.onerror = () => reject(tx.error);
+    tx.onerror = (ev) => { ev.preventDefault && ev.preventDefault(); reject(tx.error || new Error('Erreur de stockage')); };
     tx.onabort = () => reject(tx.error || new Error('Transaction abandonnée'));
     Promise.resolve().then(() => fn(stores, wrap)).then((v) => { out = v; }, (e) => { try { tx.abort(); } catch {} reject(e); });
   });

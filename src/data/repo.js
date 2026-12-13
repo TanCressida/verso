@@ -129,5 +129,7 @@ export function createRepo(db, { now = nowIso, id = uuid } = {}) {
     return out.sort((a, b) => (a.record.deletedAt < b.record.deletedAt ? 1 : -1));
   }
 
-  return { save, get, list, listBy, softDelete, restore, purge, trash, db };
+  /** Suppression définitive (journal IA, jamais pour les contenus de l'utilisateur). */
+  async function remove(store, key) { return run(db, store, 'readwrite', (s, w) => w(s[store].delete(key))); }
+  return { save, get, list, listBy, softDelete, restore, purge, trash, remove, db };
 }

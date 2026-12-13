@@ -38,7 +38,7 @@ function rythme(root) {
   root.append(h('section', { class: 'card stack', 'aria-label': 'Objectif hebdomadaire' }, h('h2', { class: 'headline' }, 'Objectif de la semaine'),
     h('div', { class: 'row-flex between' }, h('button', { class: 'icon-btn', 'aria-label': 'Baisser de 10 minutes', onclick: () => upd(-10) }, h('span', { class: 'num-3', 'aria-hidden': 'true' }, '−10')), h('div', { style: { textAlign: 'center' }, 'aria-live': 'polite' }, goalTxt, h('div', null, perDay)), h('button', { class: 'icon-btn', 'aria-label': 'Monter de 10 minutes', onclick: () => upd(10) }, h('span', { class: 'num-3', 'aria-hidden': 'true' }, '+10'))),
     h('p', { class: 'hint' }, 'Un changement vaut pour cette semaine et les suivantes. Les semaines passées gardent leur objectif.')));
-  root.append(h('div', { class: 'list' }, switchRow('Alléger cette semaine', light, async () => { await toggleLightWeek(); }, `Objectif réduit de moitié du ${formatDay(w)} au ${formatDay(w + 6)}. Elle compte autant.`)));
+  root.append(h('div', { class: 'list' }, switchRow('Alléger cette semaine', light, async () => { await toggleLightWeek(); }, `Elle compte autant. Objectif réduit de moitié du ${formatDay(w)} au ${formatDay(w + 6)}`)));
   const rm = app.settings.reminder;
   const time = h('input', { class: 'input mono', type: 'time', value: rm.time, 'aria-label': 'Heure du rappel', onchange: (e) => updateSettings({ reminder: { ...app.settings.reminder, time: e.target.value } }) });
   const phrase = h('input', { class: 'input', value: rm.phrase, maxlength: 60, 'aria-label': 'Phrase du rappel', onchange: (e) => updateSettings({ reminder: { ...app.settings.reminder, phrase: e.target.value } }) });
@@ -108,7 +108,7 @@ export function aiJournalScreen() {
     logs.sort((a, b) => (a.at < b.at ? 1 : -1));
     if (!logs.length) { body.append(empty('Rien n\'a été envoyé.')); return; }
     body.append(h('div', { class: 'list' }, logs.slice(0, 100).map((l) => h('details', { class: 'item', style: { display: 'block' } }, h('summary', { style: { minHeight: '44px', display: 'flex', alignItems: 'center', gap: '8px' } }, h('span', { class: 'grow' }, `${AI_FUNCTIONS[l.fn] ? AI_FUNCTIONS[l.fn].label : l.fn}`), h('span', { class: 'note ink2' }, `${l.at.slice(0, 16).replace('T', ' ')} · ${l.status === 'ok' ? 'ok' : l.status === 'pending' ? 'sans réponse' : 'échec'}`)), h('pre', { class: 'mono', style: { whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: '.78rem' } }, l.payloadSent)))),
-      h('button', { class: 'btn danger block', onclick: () => confirmSheet({ title: 'Effacer le journal ?', message: 'Les envois ne seront plus listés. Cela ne supprime rien chez le fournisseur du modèle.', confirm: 'Effacer', danger: true, onConfirm: async () => { for (const l of logs) await app.repo.softDelete('aiLog', l.id); go('/reglages/ia'); } }) }, 'Effacer le journal'));
+      h('button', { class: 'btn danger block', onclick: () => confirmSheet({ title: 'Effacer le journal ?', message: 'Les envois ne seront plus listés. Cela ne supprime rien chez le fournisseur du modèle.', confirm: 'Effacer', danger: true, onConfirm: async () => { for (const l of logs) await app.repo.remove('aiLog', l.id); go('/reglages/ia'); } }) }, 'Effacer le journal'));
   });
   return root;
 }

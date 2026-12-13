@@ -60,7 +60,7 @@ function yearView(body) {
     h('button', { class: 'icon-btn', 'aria-label': 'Année suivante', disabled: year >= years[years.length - 1], onclick: () => { year++; clear(body); yearView(body); } }, icon('chev')));
   body.append(yy);
   if (!ys.books && !ys.minutes) { body.append(empty('Ton année commence au premier livre.')); return; }
-  body.append(h('section', { class: 'card', 'aria-label': `Résumé ${year}` }, h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', textAlign: 'center', gap: '8px' } },
+  body.append(h('section', { class: 'card', 'aria-label': `Résumé ${year}` }, h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', textAlign: 'center', gap: '8px' } },
     st(ys.books, ys.books > 1 ? 'livres' : 'livre'), st(ys.pages ? ys.pages.toLocaleString('fr-FR') : '-', 'pages'), st(Math.round(ys.minutes / 60), 'heures'))));
   if (ys.finished.length) {
     const maxMin = Math.max(60, ...ys.finished.map((f) => f.minutes));
@@ -84,5 +84,5 @@ function wallView(body) {
   const seen = new Set();
   const books = all.map((r) => bookById(r.bookId)).filter((b) => b && !seen.has(b.id) && seen.add(b.id));
   body.append(h('p', { class: 'ink2' }, `${books.length} livre${books.length > 1 ? 's' : ''} terminé${books.length > 1 ? 's' : ''}, du plus récent au plus ancien.`),
-    h('div', { class: 'rise', style: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' } }, books.map((b) => { const c = coverEl(b, 'm'); c.style.width = '100%'; return h('a', { href: `#/livres/${b.id}`, 'aria-label': b.title, onclick: () => { c.style.viewTransitionName = 'cover'; } }, c); })));
+    h('div', { class: 'rise', style: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '10px' } }, books.map((b) => { const c = coverEl(b, 'm'); c.style.width = '100%'; return h('a', { href: `#/livres/${b.id}`, 'aria-label': b.title, onclick: () => { c.style.viewTransitionName = 'cover'; } }, c); })));
 }

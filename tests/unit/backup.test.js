@@ -119,3 +119,20 @@ test('ZIP complet et snapshots (2 conservés)', async () => {
   const snaps = await (await import('../../src/data/db.js')).getAll(r.db, 'snapshots');
   assert.equal(snaps.length, 2);
 });
+
+test('importReplace : les images locales et le jeton API survivent au remplacement', async () => {
+  const r = await mk();
+  const b = await seed(r);
+  const m = await r.save('media', { kind: 'cover', ownerKind: 'book', ownerId: b.id, mime: 'image/jpeg', w: 2, h: 3, bytes: 3, sha256: 'x', blob: new Blob(['abc']) }, { event: false });
+  await r.save('settings', { id: 'main', weeklyGoal: 210, apiToken: 'secret', apiBase: 'https://x.test/functions/v1', ai: { define: true } }, { event: false });
+  const { backup } = await buildBackup(r.db, { now, withMedia: false });
+  const evil = JSON.parse(JSON.stringify(backup));
+  evil.data.settings = evil.data.settings.map((s) => ({ ...s, apiToken: '', apiBase: 'https://evil.test', ai: { define: false } }));
+  await importReplace(r.db, evil);
+  const media = await r.get('media', m.id);
+  assert.ok(media && media.blob, 'le blob de la couverture est conservé');
+  const st = await r.get('settings', 'main');
+  assert.equal(st.apiToken, 'secret');
+  assert.equal(st.apiBase, 'https://x.test/functions/v1');
+  assert.equal(st.ai.define, true);
+});

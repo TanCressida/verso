@@ -82,7 +82,7 @@ a.item:active, button.item:active { background: var(--fill); }
 
 /* Segments, puces */
 .seg { display: flex; padding: 3px; border-radius: 12px; background: var(--fill); position: relative; }
-.seg button { flex: 1; min-height: 38px; border-radius: 9px; font-weight: var(--w-medium); font-size: .94rem; color: var(--ink2); position: relative; z-index: 1; transition: color 190ms; padding: 0 6px; }
+.seg button { flex: 1; min-height: 44px; white-space: nowrap; min-width: 0; border-radius: 9px; font-weight: var(--w-medium); font-size: .94rem; color: var(--ink2); position: relative; z-index: 1; transition: color 190ms; padding: 0 6px; }
 .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { color: var(--ink); background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { min-height: 44px; padding: 0 18px; border-radius: var(--r-pill); background: var(--fill); font-weight: var(--w-medium); display: inline-flex; align-items: center; gap: 6px; transition: transform 190ms var(--snap), background 190ms; }

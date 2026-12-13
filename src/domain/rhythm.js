@@ -82,7 +82,7 @@ export function rhythmAt(sessions, settings, t) {
   const left = Math.max(1, w + 6 - t + 1 - (D >= gDay ? 1 : 0));
   const parJour = reste === 0 ? 0 : Math.ceil(reste / left / 5) * 5;
   const light = isLight(lightWeeks, w);
-  const suggereAllege = !light && t >= w + 3 && reste > 0 && parJour > 2 * gDay;
+  const suggereAllege = !light && t >= w + 3 && reste > 0 && parJour > 2 * gDay && Math.round(goalWeek(goalHistory, w) / 2 / 5) * 5 > W;
   const win = window14(sessions, t);
   return {
     weekStart: w, weekMinutes: W, goalEff: gEff, goalDay: gDay, goalWeek: goalWeek(goalHistory, w),
@@ -134,7 +134,7 @@ export function canCatchUpFromHome(targetDay, today) {
 
 /** Puce de durée suggérée : la plus proche de la médiane des 7 dernières séances (défaut 20). */
 export function suggestedChip(sessions, chips = [10, 20, 30]) {
-  const last = sessions.filter(live).slice().sort((a, b) => b.ts - a.ts).slice(0, 7).map((s) => s.minutes).sort((a, b) => a - b);
+  const last = sessions.filter(live).slice().sort((a, b) => (b.day - a.day) || ((b.createdAt ?? b.ts ?? 0) - (a.createdAt ?? a.ts ?? 0))).slice(0, 7).map((s) => s.minutes).sort((a, b) => a - b);
   if (!last.length) return 20;
   const mid = last.length % 2 ? last[(last.length - 1) / 2] : (last[last.length / 2 - 1] + last[last.length / 2]) / 2;
   return chips.reduce((best, c) => (Math.abs(c - mid) < Math.abs(best - mid) ? c : best), chips[0]);

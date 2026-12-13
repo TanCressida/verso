@@ -109,6 +109,6 @@ export function openWordSheet({ bookId = null, word = null, term = '' } = {}) {
     try {
       await saveWord({ ...(word || {}), term, definition: s.definition.trim() || undefined, example: s.example.trim() || undefined, bookId: s.bookId || null, lang: s.lang, definitionOrigin: s.origin, partOfSpeech: s.pos });
       api.close(); toast('Mot enregistré.');
-    } catch (e) { status.textContent = e && e.name === 'ConstraintError' ? 'Ce mot existe déjà dans cette langue.' : 'L\'enregistrement a échoué.'; }
+    } catch (e) { status.textContent = e && (e.code === 'duplicate' || e.name === 'ConstraintError') ? 'Ce mot existe déjà dans cette langue.' : 'L\'enregistrement a échoué.'; }
   } }, 'Enregistrer')) });
 }
