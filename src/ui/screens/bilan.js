@@ -41,14 +41,14 @@ function weekView(body) {
 
   const weeks = recentWeeks(sessions, settings, t, 8);
   const wmax = Math.max(60, ...weeks.map((x) => x.minutes), sum.goal);
-  body.append(h('section', { class: 'stack', 'aria-label': 'Semaines précédentes' }, h('h2', { class: 'h2' }, 'Semaines précédentes'),
+  if (weeks.length) body.append(h('section', { class: 'stack', 'aria-label': 'Semaines précédentes' }, h('h2', { class: 'h2' }, 'Semaines précédentes'),
     h('div', { class: 'list' }, weeks.slice().reverse().map((x) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'headline' }, `${formatDay(x.weekStart)} au ${formatDay(x.weekStart + 6)}`), h('div', { class: 'sub ink2' }, `${formatMinutes(x.minutes)}, ${x.presentDays} jour${x.presentDays > 1 ? 's' : ''}${x.light ? ', allégée' : ''}`)),
       h('span', { class: 'cap', style: { padding: '2px 10px', borderRadius: '999px', background: x.accomplished ? 'var(--ink)' : 'var(--fill)', color: x.accomplished ? 'var(--bg)' : 'var(--ink2)' } }, x.accomplished ? 'Accomplie' : 'Ouverte'))))));
 
   const m = milestones(totalMinutes(app.sessions));
   if (app.settings.congrats !== 'none') body.append(h('section', { class: 'card stack', 'aria-label': 'Cumul de lecture' }, h('h2', { class: 'headline' }, 'Cumul'), h('div', null, h('span', { class: 'num-2' }, m.hours), h('span', { class: 'ink2' }, ' heures de lecture')),
     m.next ? h('p', { class: 'ink2' }, `Prochain jalon : ${m.next} h.${m.last ? ` Dernier franchi : ${m.last} h.` : ''}`) : h('p', { class: 'ink2' }, 'Tous les jalons sont franchis.'),
-    h('div', { class: 'chips' }, [10, 25, 50, 100, 250, 500, 1000].map((j) => h('span', { class: 'chip', style: { minHeight: '36px', opacity: m.passed.includes(j) ? 1 : .55 }, 'aria-label': `${j} heures ${m.passed.includes(j) ? 'franchies' : 'à venir'}` }, `${j} h${m.passed.includes(j) ? ' ✓' : ''}`)))));
+    h('div', { class: 'chips' }, [10, 25, 50, 100, 250, 500, 1000].map((j) => h('span', { class: 'chip', style: m.passed.includes(j) ? { minHeight: '36px' } : { minHeight: '36px', background: 'transparent', boxShadow: 'inset 0 0 0 1.5px var(--ink3)', color: 'var(--ink2)' }, 'aria-label': `${j} heures ${m.passed.includes(j) ? 'franchies' : 'à venir'}` }, `${j} h${m.passed.includes(j) ? ' ✓' : ''}`)))));
 }
 
 function yearView(body) {
@@ -66,7 +66,7 @@ function yearView(body) {
     const maxMin = Math.max(60, ...ys.finished.map((f) => f.minutes));
     const maxPg = Math.max(100, ...ys.finished.map((f) => f.pages || 200));
     body.append(h('section', { class: 'stack', 'aria-label': 'Livres de l\'année' }, h('h2', { class: 'h2' }, 'Tes livres'),
-      h('div', { style: { display: 'flex', alignItems: 'flex-end', gap: '4px', height: '140px', overflowX: 'auto', paddingBottom: '4px' }, role: 'list' }, ys.finished.map((f) => h('a', { href: `#/livres/${f.book.id}`, role: 'listitem', 'aria-label': `${f.book.title}, ${formatMinutes(f.minutes)}, ${f.pages || '?'} pages`, style: { width: `${Math.max(14, Math.round(((f.pages || 200) / maxPg) * 44))}px`, height: `${Math.max(36, Math.round((f.minutes / maxMin) * 130))}px`, background: coverBg(bookTint(f.book)), borderRadius: '3px', flex: 'none' } }))),
+      h('div', { style: { display: 'flex', alignItems: 'flex-end', gap: '4px', height: '140px', overflowX: 'auto', paddingBottom: '4px' }, role: 'group', 'aria-label': 'Livres terminés' }, ys.finished.map((f) => h('a', { href: `#/livres/${f.book.id}`, 'aria-label': `${f.book.title}, ${formatMinutes(f.minutes)}, ${f.pages || '?'} pages`, style: { width: `${Math.max(14, Math.round(((f.pages || 200) / maxPg) * 44))}px`, height: `${Math.max(36, Math.round((f.minutes / maxMin) * 130))}px`, background: coverBg(bookTint(f.book)), borderRadius: '3px', flex: 'none' } }))),
       h('p', { class: 'note ink2' }, 'Largeur : nombre de pages. Hauteur : temps de lecture.')));
   }
   const mm = Math.max(60, ...ys.months);

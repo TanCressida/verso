@@ -32,12 +32,12 @@ export function homeScreen() {
     setTint(null);
   } else {
     if (heroIndex >= books.length) heroIndex = 0;
-    const scroller = h('div', { class: 'hero', role: 'list', 'aria-label': 'Livres en cours', style: { display: 'flex', gap: '16px', overflowX: 'auto', scrollSnapType: 'x mandatory', margin: '0 calc(-1 * var(--m))', padding: '4px var(--m) 12px', scrollbarWidth: 'none' } });
+    const scroller = h('div', { class: 'hero', role: 'group', 'aria-label': 'Livres en cours', style: { display: 'flex', gap: '16px', overflowX: 'auto', scrollSnapType: 'x mandatory', margin: '0 calc(-1 * var(--m))', padding: '4px var(--m) 12px', scrollbarWidth: 'none' } });
     books.forEach((b, i) => {
       const st = bookStats(b);
       const pct = st.percent;
       const cover = coverEl(b, 'l');
-      scroller.append(h('a', { role: 'listitem', href: `#/livres/${b.id}`, 'data-i': i, style: { display: 'flex', gap: '16px', flex: books.length > 1 ? '0 0 88%' : '1 1 100%', scrollSnapAlign: 'center', textDecoration: 'none', color: 'inherit' }, onclick: () => { cover.style.viewTransitionName = 'cover'; } },
+      scroller.append(h('a', { href: `#/livres/${b.id}`, 'data-i': i, style: { display: 'flex', gap: '16px', flex: books.length > 1 ? '0 0 88%' : '1 1 100%', scrollSnapAlign: 'center', textDecoration: 'none', color: 'inherit' }, onclick: () => { cover.style.viewTransitionName = 'cover'; } },
         cover,
         h('div', { class: 'grow', style: { display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '6px' } },
           h('div', { class: 'h3 serif', style: { fontWeight: 600, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' } }, b.title),
