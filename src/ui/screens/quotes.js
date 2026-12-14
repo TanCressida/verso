@@ -1,4 +1,4 @@
-import { h, clear, icon, debounce } from '../dom.js';
+import { h, clear, icon, debounce, autogrow } from '../dom.js';
 import { sheet, toast, confirmSheet, go } from '../shell.js';
 import { empty, field, segmented } from '../components.js';
 import { app, bookById, saveQuote, deleteQuote, undoDelete } from '../../app.js';
@@ -52,7 +52,7 @@ export function openQuoteSheet({ bookId = null, quote = null } = {}) {
   const s = { text: quote ? quote.text : '', page: quote ? quote.page || '' : '', comment: quote ? quote.comment || '' : '', bookId: quote ? quote.bookId : bookId, lang: quote ? quote.lang : 'fr' };
   let err, bookSel, photoId = null;
   sheet({ title: quote ? 'Modifier la citation' : 'Nouvelle citation', full: true, content: (body) => {
-    const ta = h('textarea', { class: 'input serif', rows: 5, autofocus: '', placeholder: 'Recopie le passage', oninput: (e) => (s.text = e.target.value) }, s.text);
+    const ta = autogrow(h('textarea', { class: 'input serif', rows: 5, autofocus: '', placeholder: 'Recopie le passage', oninput: (e) => (s.text = e.target.value) }, s.text));
     const photo = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { const r = await resizeImage(f, { maxSide: 1600, quality: 0.8 }); s._photo = r; note.textContent = 'Photo jointe. Pour en tirer le texte : touche le champ, puis « Scanner du texte » dans le menu du clavier.'; ta.focus(); } catch { note.textContent = 'Cette photo n\'a pas pu être lue.'; } } });
     const note = h('p', { class: 'hint', role: 'status' });
     bookSel = h('select', { class: 'input', onchange: (e) => (s.bookId = e.target.value || null) }, h('option', { value: '' }, 'Sans livre'), app.books.filter((b) => b.status !== 'toread' || b.id === s.bookId).concat(app.books.filter((b) => b.status === 'toread' && b.id !== s.bookId)).map((b) => h('option', { value: b.id, selected: b.id === s.bookId }, b.title)));

@@ -270,3 +270,13 @@ Table IndexedDB `events` (id, ts UTC, tz, nom, données), conservée 24 mois, ex
 | Parcours | `onboarding_step` (n, passé ou non), `interests_set`, `settings_changed` (clé), `export_done`, `import_done`, `storage_persist` (résultat), `rhythm_review_opened` |
 
 La revue du rythme (onglet Bilan) lit ces événements : heure médiane des séances, jours les plus tenus, minutes par support, semaines accomplies sur les 8 dernières (« 6 sur 8 »), temps moyen de saisie. Aucun score.
+
+## Variante : objectif en pages (v1.1)
+
+- L'objectif hebdomadaire a une unité, `min` (par défaut) ou `pages`, portée par chaque entrée de `goalHistory` : `{ fromWeek, weekly, unit }`. Sans `unit`, c'est `min` : les anciennes données et sauvegardes restent valides.
+- Une semaine se mesure toujours dans l'unité qu'elle avait. Un changement d'unité prend effet le lundi suivant, jamais en cours de semaine. Les semaines passées gardent leur objectif et leur unité.
+- Chaque séance garde ses minutes (obligatoires) et peut porter `pages` (entier 1 à 2000). Les pages sont saisies, sinon déduites de la page atteinte moins la dernière page connue du livre. Jamais estimées à partir des minutes.
+- En semaine « pages », une séance sans pages vaut 0 : l'app le dit avant l'enregistrement. Une séance audio ne compte pas en pages.
+- La présence (jour lu, fenêtre « X sur 14 ») reste fondée sur les minutes : changer d'unité ne casse pas la régularité.
+- Semaine allégée : la moitié de l'objectif, arrondie à 5, dans l'unité de la semaine. Rattrapage, doublons, cumul d'heures : inchangés, en minutes.
+- Objectif de départ proposé en pages : moyenne des 4 dernières semaines closes avec pages notées (arrondie à 10), sinon 100.

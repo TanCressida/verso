@@ -3,7 +3,7 @@ import { openDb } from './data/db.js';
 import { createRepo } from './data/repo.js';
 import { DEFAULT_SETTINGS } from './data/defaults.js';
 import { logicalDayTz, dayFromISO, dayToISO, weekStart } from './domain/time.js';
-import { rhythmAt, validateMinutes, isDuplicate, dayIndex } from './domain/rhythm.js';
+import { rhythmAt, validateMinutes, isDuplicate, dayIndex, goalUnit, derivePages, MAX_SESSION_PAGES } from './domain/rhythm.js';
 import { titleKey, foldKey } from './lib/text.js';
 import { toIsbn13 } from './lib/isbn.js';
 import { nowIso } from './lib/ids.js';
@@ -84,6 +84,7 @@ export function rhythm(t = today()) {
   return rhythmAt(rhythmSessions(), { goalHistory: app.settings.goalHistory, lightWeeks: app.settings.lightWeeks }, t);
 }
 export const minutesByDay = () => dayIndex(rhythmSessions());
+export const valueByDay = (unit) => dayIndex(rhythmSessions(), unit);
 
 /* ---------- Réglages ---------- */
 export async function updateSettings(patch) {
@@ -91,11 +92,17 @@ export async function updateSettings(patch) {
   await app.repo.save('settings', { ...cur, ...patch }, { event: false });
   await reload();
 }
-export async function setWeeklyGoal(weekly) {
-  const w = weekStart(today());
+/** Objectif hebdomadaire. Par défaut : la semaine en cours, dans son unité. fromWeek et unit servent au changement d'unité. */
+export async function setWeeklyGoal(weekly, { fromWeek, unit } = {}) {
+  const w = fromWeek ?? weekStart(today());
   const hist = (app.settings.goalHistory || []).filter((g) => g.fromWeek !== w);
-  hist.push({ fromWeek: w, weekly });
+  hist.push({ fromWeek: w, weekly, unit: unit || goalUnit(app.settings.goalHistory, w) });
   await updateSettings({ goalHistory: hist });
+}
+/** Annule un changement d'objectif programmé (jamais l'entrée de la semaine en cours). */
+export async function cancelGoalChange(fromWeek) {
+  if (fromWeek <= weekStart(today())) return;
+  await updateSettings({ goalHistory: (app.settings.goalHistory || []).filter((g) => g.fromWeek !== fromWeek) });
 }
 export async function toggleLightWeek() {
   const w = weekStart(today());
@@ -182,7 +189,7 @@ export function addSession(args) {
   sessionLock = run.catch(() => {});
   return run;
 }
-async function addSessionNow({ bookId = null, minutes, pageTo, day, support, mood, at }) {
+async function addSessionNow({ bookId = null, minutes, pageTo, pages, day, support, mood, at }) {
   const v = validateMinutes(minutes);
   if (!v.ok) throw Object.assign(new Error('Minutes invalides'), { code: v.reason });
   const when = at || nowIso();
@@ -195,8 +202,11 @@ async function addSessionNow({ bookId = null, minutes, pageTo, day, support, moo
     if (b && b.status !== 'reading') await setStatus(bookId, 'reading');
     readingId = currentReading(bookId)?.id || null;
   }
+  // Pages lues : saisies, sinon déduites de la page atteinte et de la précédente. Jamais inventées.
+  let pagesRead = Number.isInteger(pages) && pages >= 1 && pages <= MAX_SESSION_PAGES ? pages : null;
+  if (pagesRead === null && bookId && Number.isInteger(pageTo)) { const b = bookById(bookId); pagesRead = b ? derivePages(pageTo, bookStats(b).lastPage) : null; }
   const sess = await app.repo.save('sessions', {
-    bookId, readingId, at: when, day: dayIso, tz: app.tz, minutes, pageTo: Number.isFinite(pageTo) ? pageTo : undefined,
+    bookId, readingId, at: when, day: dayIso, tz: app.tz, minutes, pageTo: Number.isFinite(pageTo) ? pageTo : undefined, pages: pagesRead ?? undefined,
     format: support || app.settings.defaultSupport, mood: mood || undefined, backfilled: dayIso !== dayToISO(today()),
   });
   await touchChanges(); await reload();

@@ -66,3 +66,14 @@ export const ICONS = {
 export const icon = (name, cls) => svg(ICONS[name], { cls: cls || 'ico' });
 
 export function debounce(fn, ms = 200) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+/** Zone de texte qui grandit avec son contenu : tout le texte reste visible, sans défilement interne. */
+export function autogrow(ta) {
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight + 2}px`; };
+  ta.addEventListener('input', fit);
+  ta.classList.add('grow-ta');
+  requestAnimationFrame(() => { fit(); setTimeout(fit, 320); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  ta.fit = fit;
+  return ta;
+}

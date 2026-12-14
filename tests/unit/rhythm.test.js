@@ -245,3 +245,55 @@ test('rhythmAt : jour accompli ne compte plus dans les jours restants', () => {
   // mercredi, goalDay 30, D=35 >= 30 : jours restants = (ven.-dim. + jeu.) = 4
   assert.equal(r.daysLeft, 4);
 });
+
+// ---- Objectif en pages ----
+import { goalUnit, weekValue, derivePages, suggestPagesGoal, fmtUnit, sessionValue } from '../../src/domain/rhythm.js';
+{
+  const T = 20000; // un jour quelconque
+  const W = weekStart(T);
+  const sess = (day, minutes, pages) => ({ id: `${day}-${minutes}`, day, minutes, pages });
+  test('pages : une semaine se mesure dans l\'unité qu\'elle avait, le passé garde ses minutes', () => {
+    const hist = [{ fromWeek: 0, weekly: 210 }, { fromWeek: W, weekly: 100, unit: 'pages' }];
+    assert.equal(goalUnit(hist, W - 7), 'min');
+    assert.equal(goalUnit(hist, W), 'pages');
+    const sessions = [sess(W - 3, 60, 20), sess(W + 1, 30, 25), sess(W + 2, 20)];
+    const past = weekSummary(sessions, { goalHistory: hist, lightWeeks: [] }, W - 7);
+    assert.equal(past.unit, 'min'); assert.equal(past.value, 60); assert.equal(past.accomplished, false);
+    const cur = weekSummary(sessions, { goalHistory: hist, lightWeeks: [] }, W);
+    assert.equal(cur.unit, 'pages'); assert.equal(cur.value, 25); assert.equal(cur.minutes, 50);
+  });
+  test('pages : rhythmAt compte les pages, la présence reste fondée sur les minutes', () => {
+    const hist = [{ fromWeek: 0, weekly: 100, unit: 'pages' }];
+    const r = rhythmAt([sess(W, 30, 40), sess(W + 1, 20)], { goalHistory: hist, lightWeeks: [] }, W + 1);
+    assert.equal(r.unit, 'pages'); assert.equal(r.weekValue, 40); assert.equal(r.remaining, 60);
+    assert.equal(r.dayValue, 0); assert.equal(r.dayMinutes, 20); assert.equal(r.presentToday, true);
+    assert.equal(r.accomplished, false);
+  });
+  test('pages : semaine allégée à la moitié, arrondie à 5', () => {
+    const hist = [{ fromWeek: 0, weekly: 130, unit: 'pages' }];
+    const r = rhythmAt([sess(W, 30, 70)], { goalHistory: hist, lightWeeks: [W] }, W);
+    assert.equal(r.goalEff, 65); assert.equal(r.accomplished, true);
+  });
+  test('pages : une séance sans pages vaut 0 en pages, et ses minutes restent entières', () => {
+    assert.equal(sessionValue({ minutes: 30 }, 'pages'), 0);
+    assert.equal(sessionValue({ minutes: 30 }, 'min'), 30);
+    assert.equal(weekValue([sess(W, 30)], W, 'pages'), 0);
+  });
+  test('pages : derivePages ne devine jamais', () => {
+    assert.equal(derivePages(142, 120), 22);
+    assert.equal(derivePages(100, 120), null);
+    assert.equal(derivePages(120, 120), null);
+    assert.equal(derivePages(50, null), null);
+    assert.equal(derivePages(5000, 1), null);
+  });
+  test('pages : objectif de départ tiré de l\'historique, sinon 100', () => {
+    assert.deepEqual(suggestPagesGoal([], T), { weekly: 100, fromHistory: false });
+    const w0 = weekStart(T);
+    const s = [sess(w0 - 7, 30, 80), sess(w0 - 14, 30, 120), sess(w0 - 21, 30, 100)];
+    assert.deepEqual(suggestPagesGoal(s, T), { weekly: 100, fromHistory: true });
+    assert.deepEqual(suggestPagesGoal([sess(w0 - 7, 30, 80)], T), { weekly: 100, fromHistory: false });
+  });
+  test('pages : fmtUnit', () => {
+    assert.equal(fmtUnit(1, 'pages'), '1 page'); assert.equal(fmtUnit(35, 'pages'), '35 pages'); assert.equal(fmtUnit(20), '20 min');
+  });
+}

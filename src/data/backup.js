@@ -239,6 +239,7 @@ export function validateRecord(store, r) {
   if (store === 'sessions') {
     if (!Number.isInteger(r.minutes) || r.minutes < 1 || r.minutes > 600) errs.push('minutes hors bornes');
     if (!DAY.test(r.day || '')) errs.push('day invalide');
+    if (r.pages !== undefined && (!Number.isInteger(r.pages) || r.pages < 1 || r.pages > 2000)) errs.push('pages hors bornes');
   }
   if (store === 'books' && (typeof r.title !== 'string' || !r.title.trim())) errs.push('titre manquant');
   if (store === 'quotes' && typeof r.text !== 'string') errs.push('texte manquant');

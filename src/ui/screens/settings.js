@@ -1,15 +1,16 @@
-import { h, clear, icon } from '../dom.js';
+import { h, clear, icon, autogrow } from '../dom.js';
 import { go, sheet, toast, confirmSheet } from '../shell.js';
 import { empty, field, segmented, switchRow, aiBadge } from '../components.js';
-import { app, updateSettings, setWeeklyGoal, toggleLightWeek, setInterests, today, markBackedUp, reload, undoDelete } from '../../app.js';
+import { app, updateSettings, setWeeklyGoal, cancelGoalChange, rhythmSessions, toggleLightWeek, setInterests, today, markBackedUp, reload, undoDelete } from '../../app.js';
 import { weekStart, formatDay, dayToISO } from '../../domain/time.js';
-import { goalWeek, isLight } from '../../domain/rhythm.js';
+import { goalWeek, isLight, goalUnit, suggestPagesGoal, DEFAULT_WEEKLY_GOAL } from '../../domain/rhythm.js';
 import { GENRES, SUPPORTS, DEFAULT_API_BASE } from '../../data/defaults.js';
 import { reminderIcs } from '../../lib/ics.js';
 import { buildBackup, buildZip, parseBackup, dryRun, importMerge, importReplace, takeSnapshot, unzip, exportName } from '../../data/backup.js';
 import { applyAppearance } from '../appearance.js';
 import { AI_FUNCTIONS } from '../../services/ai.js';
 import { foldKey } from '../../lib/text.js';
+import { exampleProfiles, describeProfile } from '../../services/examples.js';
 
 export const APP_VERSION = '0.1.0';
 const SECTIONS = [['rythme', 'Rythme', 'Objectif, semaine allégée, rappel'], ['apparence', 'Apparence', 'Thème, taille du texte, animations'], ['livres', 'Livres', 'Support, citations, centres d\'intérêt'], ['ia', 'Intelligence artificielle', 'Fonctions, jeton, journal des envois'], ['donnees', 'Données', 'Sauvegarde, import, corbeille'], ['apropos', 'À propos', 'Version et diagnostic']];
@@ -30,14 +31,31 @@ export function settingsScreen(section) {
 /* ---------- Rythme ---------- */
 function rythme(root) {
   const t = today(), w = weekStart(t);
-  const weekly = goalWeek(app.settings.goalHistory, w);
+  const hist = app.settings.goalHistory || [];
   const light = isLight(app.settings.lightWeeks, w);
-  const goalTxt = h('span', { class: 'num-2' }, `${weekly} min`);
-  const perDay = h('span', { class: 'ink2' }, `soit ${Math.round(weekly / 7)} min par jour`);
-  const upd = async (d) => { const v = Math.max(10, Math.min(1680, weekly + d)); await setWeeklyGoal(v); };
-  root.append(h('section', { class: 'card stack', 'aria-label': 'Objectif hebdomadaire' }, h('h2', { class: 'headline' }, 'Objectif de la semaine'),
-    h('div', { class: 'row-flex between' }, h('button', { class: 'icon-btn', 'aria-label': 'Baisser de 10 minutes', onclick: () => upd(-10) }, h('span', { class: 'num-3', 'aria-hidden': 'true' }, '−10')), h('div', { style: { textAlign: 'center' }, 'aria-live': 'polite' }, goalTxt, h('div', null, perDay)), h('button', { class: 'icon-btn', 'aria-label': 'Monter de 10 minutes', onclick: () => upd(10) }, h('span', { class: 'num-3', 'aria-hidden': 'true' }, '+10'))),
-    h('p', { class: 'hint' }, 'Un changement vaut pour cette semaine et les suivantes. Les semaines passées gardent leur objectif.')));
+  const unitNow = goalUnit(hist, w);
+  const pending = hist.filter((g) => g.fromWeek > w).sort((a, b) => a.fromWeek - b.fromWeek)[0] || null;
+  const unit = pending ? (pending.unit === 'pages' ? 'pages' : 'min') : unitNow;
+  const weekly = pending ? pending.weekly : goalWeek(hist, w);
+  const noun = unit === 'pages' ? 'pages' : 'min';
+  const nextMonday = w + 7;
+  const opts = pending ? { fromWeek: pending.fromWeek, unit } : {};
+  const upd = async (d) => { await setWeeklyGoal(Math.max(10, Math.min(unit === 'pages' ? 1500 : 1680, weekly + d)), opts); };
+  const lastMinutesGoal = () => [...hist].filter((g) => g.unit !== 'pages').sort((a, b) => b.fromWeek - a.fromWeek)[0]?.weekly ?? DEFAULT_WEEKLY_GOAL;
+  const changeUnit = async (v) => {
+    if (v === unit) return;
+    if (v === unitNow) { if (pending) await cancelGoalChange(pending.fromWeek); return; }
+    const sug = v === 'pages' ? suggestPagesGoal(rhythmSessions(), t) : { weekly: lastMinutesGoal() };
+    await setWeeklyGoal(sug.weekly, { fromWeek: nextMonday, unit: v });
+  };
+  const goalTxt = h('span', { class: 'num-2' }, `${weekly} ${noun}`);
+  const perDay = h('span', { class: 'ink2' }, `soit ${Math.round(weekly / 7)} ${noun} par jour`);
+  root.append(h('section', { class: 'card stack', 'aria-label': 'Objectif hebdomadaire' }, h('h2', { class: 'headline' }, pending ? `Objectif dès le ${formatDay(pending.fromWeek)}` : 'Objectif de la semaine'),
+    h('div', { class: 'field' }, h('span', { class: 'label' }, 'Mesurer en'), segmented([['min', 'Minutes'], ['pages', 'Pages']], unit, changeUnit, 'Unité de l\'objectif')),
+    h('div', { class: 'row-flex between' }, h('button', { class: 'icon-btn', 'aria-label': `Baisser de 10 ${unit === 'pages' ? 'pages' : 'minutes'}`, onclick: () => upd(-10) }, h('span', { class: 'num-3', 'aria-hidden': 'true' }, '−10')), h('div', { style: { textAlign: 'center' }, 'aria-live': 'polite' }, goalTxt, h('div', null, perDay)), h('button', { class: 'icon-btn', 'aria-label': `Monter de 10 ${unit === 'pages' ? 'pages' : 'minutes'}`, onclick: () => upd(10) }, h('span', { class: 'num-3', 'aria-hidden': 'true' }, '+10'))),
+    pending ? h('div', { class: 'stack' }, h('p', { class: 'ink2' }, `Cette semaine reste à ${goalWeek(hist, w)} ${unitNow === 'pages' ? 'pages' : 'min'}. Une semaine se mesure dans une seule unité.`), h('button', { class: 'btn ghost small', onclick: () => cancelGoalChange(pending.fromWeek) }, 'Annuler le changement'))
+      : h('p', { class: 'hint' }, 'Un changement vaut pour cette semaine et les suivantes. Les semaines passées gardent leur objectif. Changer d\'unité prend effet lundi.'),
+    unit === 'pages' ? h('p', { class: 'hint' }, 'Chaque séance doit noter ses pages lues pour compter : saisies, ou déduites de la page atteinte. Une séance audio ne compte pas en pages. Tes minutes restent enregistrées.') : null));
   root.append(h('div', { class: 'list' }, switchRow('Alléger cette semaine', light, async () => { await toggleLightWeek(); }, `Elle compte autant. Objectif réduit de moitié du ${formatDay(w)} au ${formatDay(w + 6)}`)));
   const rm = app.settings.reminder;
   const time = h('input', { class: 'input mono', type: 'time', value: rm.time, 'aria-label': 'Heure du rappel', onchange: (e) => updateSettings({ reminder: { ...app.settings.reminder, time: e.target.value } }) });
@@ -83,7 +101,8 @@ function livres(root) {
 function ia(root) {
   const s = app.settings;
   root.append(h('p', { class: 'ink2' }, 'L\'IA est facultative et désactivée par défaut. Chaque envoi passe par ton propre service Verso, avec un aperçu de ce qui part et une trace dans le journal. Les contenus rédigés par l\'IA sont étiquetés.'));
-  root.append(h('div', { class: 'list' }, Object.entries(AI_FUNCTIONS).map(([fn, f]) => switchRow(f.label, s.ai[f.flag], (v) => updateSettings({ ai: { ...app.settings.ai, [f.flag]: v } }), { 'define-word': 'Envoie le mot saisi.', 'test-word': 'Envoie le mot, sa définition et ta phrase.', 'resume-reading': 'Envoie tes notes, jamais le livre.', recommend: 'Envoie tes centres d\'intérêt et les titres que tu as bien notés.' }[fn]))));
+  root.append(h('div', { class: 'list' }, Object.entries(AI_FUNCTIONS).map(([fn, f]) => switchRow(f.label, s.ai[f.flag], (v) => updateSettings({ ai: { ...app.settings.ai, [f.flag]: v } }), { 'define-word': 'Envoie le mot saisi et le profil d\'exemples choisi ci-dessous.', 'test-word': 'Envoie le mot, sa définition et ta phrase.', 'resume-reading': 'Envoie tes notes, jamais le livre.', recommend: 'Envoie tes centres d\'intérêt et les titres que tu as bien notés.' }[fn]))));
+  root.append(exampleSection());
   const token = h('input', { class: 'input mono', type: 'password', autocomplete: 'off', autocapitalize: 'off', value: s.apiToken, placeholder: 'Jeton Verso', 'aria-label': 'Jeton Verso', onchange: (e) => updateSettings({ apiToken: e.target.value.trim() }) });
   const gen = h('button', { class: 'btn sec small', onclick: async () => {
     const a = new Uint8Array(24); crypto.getRandomValues(a);
@@ -97,6 +116,42 @@ function ia(root) {
   root.append(h('section', { class: 'stack' }, field('Jeton Verso', token, 'Il reste sur cet iPhone et n\'est jamais exporté.'), gen, genMsg, field('Adresse du service', base), field('Plafond d\'appels par jour', cap),
     h('div', { class: 'field' }, h('span', { class: 'label' }, 'Aperçu avant envoi'), segmented([['always', 'Toujours'], ['sensitive', 'Si sensible'], ['never', 'Jamais']], s.aiConfirm, (v) => updateSettings({ aiConfirm: v }), 'Aperçu avant envoi'))));
   root.append(h('a', { class: 'btn sec block', href: '#/reglages/ia/journal' }, 'Journal des envois'));
+}
+
+/** Profils d'exemples : neutre, quotidien, ou les tiens. Un seul est actif à la fois. */
+function exampleSection() {
+  const box = h('section', { class: 'stack', 'aria-label': 'Exemples de mots' });
+  const paint = () => {
+    clear(box);
+    const list = exampleProfiles(), cur = app.settings.exampleProfileId;
+    box.append(h('h2', { class: 'h2' }, 'Exemples de mots'), h('p', { class: 'ink2' }, 'Pour mieux retenir un mot, l\'IA écrit l\'exemple dans une situation qui te ressemble. Choisis le profil qu\'elle utilise. Rien n\'est envoyé tant que tu ne demandes pas une définition.'));
+    box.append(h('div', { class: 'list', role: 'radiogroup', 'aria-label': 'Profil d\'exemples' }, list.map((p) => h('div', { class: 'item' },
+      h('button', { class: 'grow plain', role: 'radio', 'aria-checked': String(p.id === (list.find((x) => x.id === cur) || list[0]).id), style: { textAlign: 'left', display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px' }, onclick: async () => { await updateSettings({ exampleProfileId: p.id }); paint(); } },
+        h('span', { class: 'radio-dot', 'aria-hidden': 'true' }), h('span', { class: 'grow' }, h('span', { class: 'headline', style: { display: 'block' } }, p.name), h('span', { class: 'sub ink2', style: { display: 'block' } }, describeProfile(p)))),
+      p.id === 'neutral' ? null : h('button', { class: 'btn ghost small', onclick: () => editProfile(p) }, 'Modifier')))));
+    box.append(h('button', { class: 'btn sec small', onclick: () => editProfile(null) }, 'Nouveau profil'));
+  };
+  const save = async (list, extra = {}) => { await updateSettings({ exampleProfiles: list, ...extra }); paint(); };
+  function editProfile(p) {
+    const st = { name: p ? p.name : '', about: p ? p.about : '', tutoie: p ? p.tutoie : true, interests: p ? p.interests : false };
+    sheet({ title: p ? 'Modifier le profil' : 'Nouveau profil', full: true, content: (body) => {
+      const name = h('input', { class: 'input', value: st.name, placeholder: 'Ex. Au bureau, En famille', maxlength: 30, oninput: (e) => (st.name = e.target.value) });
+      const about = autogrow(h('textarea', { class: 'input serif', rows: 3, maxlength: 300, placeholder: 'Ex. Je prends le RER B chaque matin, je travaille en conseil, je cuisine le dimanche.', oninput: (e) => (st.about = e.target.value) }, st.about));
+      body.append(field('Nom', name), field('Ton quotidien en quelques mots', about, '300 caractères au plus. Pas de nom, ni d\'adresse, ni d\'employeur : ce texte part avec la demande.'),
+        switchRow('Me tutoyer dans les exemples', st.tutoie, (v) => (st.tutoie = v), 'Quand une phrase s\'adresse à toi.'),
+        switchRow('Utiliser mes centres d\'intérêt', st.interests, (v) => (st.interests = v), 'Ceux de Réglages, Livres.'));
+    }, footer: (f, api) => f.append(h('div', { class: 'stack' },
+      h('button', { class: 'btn block', onclick: async () => {
+        const name = st.name.trim() || 'Mon profil';
+        const next = { id: p ? p.id : `p-${crypto.randomUUID().slice(0, 8)}`, name: name.slice(0, 30), about: st.about.trim().slice(0, 300), tutoie: !!st.tutoie, interests: !!st.interests };
+        const cur = exampleProfiles();
+        await save(p ? cur.map((x) => (x.id === p.id ? next : x)) : [...cur, next], p ? {} : { exampleProfileId: next.id });
+        api.close(); toast('Profil enregistré.');
+      } }, 'Enregistrer'),
+      p && !['neutral', 'daily'].includes(p.id) ? h('button', { class: 'btn danger block', onclick: () => { api.close(); confirmSheet({ title: 'Supprimer ce profil ?', message: 'Les mots déjà enregistrés ne changent pas.', confirm: 'Supprimer', danger: true, onConfirm: async () => { const left = exampleProfiles().filter((x) => x.id !== p.id); await save(left, app.settings.exampleProfileId === p.id ? { exampleProfileId: 'daily' } : {}); } }); } }, 'Supprimer') : null)) });
+  }
+  paint();
+  return box;
 }
 
 export function aiJournalScreen() {

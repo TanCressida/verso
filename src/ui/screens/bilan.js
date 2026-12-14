@@ -1,8 +1,8 @@
 import { h, clear, icon } from '../dom.js';
 import { setTint } from '../shell.js';
 import { coverEl, ribbon, empty, segmented, bookTint } from '../components.js';
-import { app, today, rhythmSessions, bookById, minutesByDay } from '../../app.js';
-import { rhythmAt, recentWeeks, weekSummary } from '../../domain/rhythm.js';
+import { app, today, rhythmSessions, bookById, valueByDay } from '../../app.js';
+import { rhythmAt, recentWeeks, weekSummary, fmtUnit } from '../../domain/rhythm.js';
 import { weekStart, formatDay, formatMinutes, dayFromISO } from '../../domain/time.js';
 import { yearSummary, milestones, totalMinutes } from '../../domain/stats.js';
 import { coverBg } from '../../lib/color.js';
@@ -28,21 +28,20 @@ function weekView(body) {
   const settings = { goalHistory: app.settings.goalHistory, lightWeeks: app.settings.lightWeeks };
   const sessions = rhythmSessions();
   const sum = weekSummary(sessions, settings, w);
-  const idx = minutesByDay();
+  const idx = valueByDay(sum.unit);
   const names = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-  const max = Math.max(60, ...[0, 1, 2, 3, 4, 5, 6].map((i) => idx.get(w + i) || 0));
+  const max = Math.max(sum.unit === 'pages' ? 30 : 60, ...[0, 1, 2, 3, 4, 5, 6].map((i) => idx.get(w + i) || 0));
   body.append(h('section', { class: 'card stack', 'aria-label': 'Semaine en cours' },
     h('h2', { class: 'headline' }, `Semaine du ${formatDay(w)} au ${formatDay(w + 6)}`),
-    h('div', null, h('span', { class: 'num-hero' }, sum.minutes), h('span', { class: 'ink2' }, ` min sur ${sum.goal}`)),
-    ribbon(Math.min(100, Math.round((sum.minutes / Math.max(1, sum.goal)) * 100)), { label: 'Minutes de la semaine', shine: sum.accomplished }),
-    h('div', { class: 'days' }, [0, 1, 2, 3, 4, 5, 6].map((i) => { const m = idx.get(w + i) || 0; return h('div', { class: w + i === t ? 'today' : '', role: 'img', 'aria-label': `${names[i]} : ${m ? m + ' minutes' : 'rien noté'}` }, h('span', { class: 'spine' + (m ? '' : ' none'), style: { '--bh': m ? Math.max(6, Math.round((m / max) * 48)) : 4 } }), h('span', { class: 'd', 'aria-hidden': 'true' }, names[i])); })),
+    h('div', null, h('span', { class: 'num-hero' }, sum.value), h('span', { class: 'ink2' }, ` ${sum.unit === 'pages' ? 'pages' : 'min'} sur ${sum.goal}`)),
+    ribbon(Math.min(100, Math.round((sum.value / Math.max(1, sum.goal)) * 100)), { label: sum.unit === 'pages' ? 'Pages de la semaine' : 'Minutes de la semaine', shine: sum.accomplished }),
+    h('div', { class: 'days' }, [0, 1, 2, 3, 4, 5, 6].map((i) => { const m = idx.get(w + i) || 0; return h('div', { class: w + i === t ? 'today' : '', role: 'img', 'aria-label': `${names[i]} : ${m ? (sum.unit === 'pages' ? m + ' pages' : m + ' minutes') : 'rien noté'}` }, h('span', { class: 'spine' + (m ? '' : ' none'), style: { '--bh': m ? Math.max(6, Math.round((m / max) * 48)) : 4 } }), h('span', { class: 'd', 'aria-hidden': 'true' }, names[i])); })),
     h('p', { class: 'ink2' }, `${sum.presentDays} jour${sum.presentDays > 1 ? 's' : ''} lu${sum.presentDays > 1 ? 's' : ''}, ${sum.booksTouched} livre${sum.booksTouched > 1 ? 's' : ''}${sum.light ? ', semaine allégée' : ''}.`),
     sum.accomplished ? h('p', null, 'Semaine accomplie. Une nouvelle semaine s\'ouvre lundi.') : null));
 
   const weeks = recentWeeks(sessions, settings, t, 8);
-  const wmax = Math.max(60, ...weeks.map((x) => x.minutes), sum.goal);
-  if (weeks.length) body.append(h('section', { class: 'stack', 'aria-label': 'Semaines précédentes' }, h('h2', { class: 'h2' }, 'Semaines précédentes'),
-    h('div', { class: 'list' }, weeks.slice().reverse().map((x) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'headline' }, `${formatDay(x.weekStart)} au ${formatDay(x.weekStart + 6)}`), h('div', { class: 'sub ink2' }, `${formatMinutes(x.minutes)}, ${x.presentDays} jour${x.presentDays > 1 ? 's' : ''}${x.light ? ', allégée' : ''}`)),
+    if (weeks.length) body.append(h('section', { class: 'stack', 'aria-label': 'Semaines précédentes' }, h('h2', { class: 'h2' }, 'Semaines précédentes'),
+    h('div', { class: 'list' }, weeks.slice().reverse().map((x) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'headline' }, `${formatDay(x.weekStart)} au ${formatDay(x.weekStart + 6)}`), h('div', { class: 'sub ink2' }, `${x.unit === 'pages' ? fmtUnit(x.value, 'pages') : formatMinutes(x.minutes)}${x.unit === 'pages' ? ` sur ${x.goal}` : ''}, ${x.presentDays} jour${x.presentDays > 1 ? 's' : ''}${x.light ? ', allégée' : ''}`)),
       h('span', { class: 'cap', style: { padding: '2px 10px', borderRadius: '999px', background: x.accomplished ? 'var(--ink)' : 'var(--fill)', color: x.accomplished ? 'var(--bg)' : 'var(--ink2)' } }, x.accomplished ? 'Accomplie' : 'Ouverte'))))));
 
   const m = milestones(totalMinutes(app.sessions));

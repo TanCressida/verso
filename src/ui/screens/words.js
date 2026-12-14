@@ -1,4 +1,4 @@
-import { h, clear, icon, debounce } from '../dom.js';
+import { h, clear, icon, debounce, autogrow } from '../dom.js';
 import { sheet, toast, go, confirmSheet } from '../shell.js';
 import { empty, field, segmented, aiBadge } from '../components.js';
 import { app, bookById, saveWord, deleteWord, undoDelete, today } from '../../app.js';
@@ -6,6 +6,7 @@ import { foldKey } from '../../lib/text.js';
 import { lookup, wiktionaryUrl } from '../../services/dictionary.js';
 import { callAi, aiAvailable, AiError } from '../../services/ai.js';
 import { confirmAiSend } from './ai-consent.js';
+import { activeProfile, styleFor } from '../../services/examples.js';
 import { dayToISO, dayFromISO } from '../../domain/time.js';
 
 let q = '';
@@ -35,9 +36,12 @@ export function wordScreen(id) {
   const b = w.bookId ? bookById(w.bookId) : null;
   const root = h('div', { class: 'screen' });
   root.append(h('div', { class: 'top' }, h('a', { class: 'icon-btn', href: '#/mots', 'aria-label': 'Retour aux mots' }, icon('back')), h('button', { class: 'icon-btn', 'aria-label': 'Plus d\'actions', onclick: () => { const sh = sheet({ title: w.term, content: (body) => body.append(h('div', { class: 'list' }, h('button', { class: 'item', onclick: () => { sh.close(); setTimeout(() => openWordSheet({ word: w }), 260); } }, 'Modifier'), h('button', { class: 'item', style: { color: 'var(--alert)' }, onclick: async () => { sh.close(); await deleteWord(w.id); go('/mots'); toast('Mot supprimé.', { action: 'Annuler', onAction: () => undoDelete('words', w.id), ms: 10000 }); } }, 'Supprimer')))}); } }, icon('more'))));
-  root.append(h('header', { class: 'stack' }, h('h1', { class: 'book-title' }, w.term), w.partOfSpeech ? h('p', { class: 'ink2' }, w.partOfSpeech) : null,
-    w.definition ? h('div', { class: 'stack' }, w.definitionOrigin === 'ai' ? aiBadge() : null, h('p', { class: 'quote' }, w.definition)) : h('p', { class: 'ink2' }, 'Pas encore de définition.'),
-    w.example ? h('p', { class: 'ink2 serif' }, `Exemple : ${w.example}`) : null,
+  root.append(h('header', { class: 'stack word-head' }, h('h1', { class: 'book-title' }, w.term),
+    h('div', { class: 'row-flex', style: { gap: '8px', flexWrap: 'wrap' } }, w.partOfSpeech ? h('span', { class: 'pill' }, w.partOfSpeech) : null, w.lang ? h('span', { class: 'pill' }, w.lang.toUpperCase()) : null, w.definitionOrigin === 'ai' ? aiBadge() : null)));
+  root.append(h('section', { class: 'word-card stack', 'aria-label': 'Définition et exemple' },
+    w.definition ? h('p', { class: `${w.definition.length > 140 ? 'quote' : 'quote-l'} word-def` }, w.definition) : h('p', { class: 'ink2' }, 'Pas encore de définition.'),
+    w.example ? h('figure', { class: 'word-example' }, h('figcaption', { class: 'ref' }, 'Exemple'), h('blockquote', { class: 'quote' }, w.example)) : null));
+  root.append(h('div', { class: 'stack' },
     b ? h('p', { class: 'ref' }, `Rencontré dans ${b.title}`) : null,
     h('a', { class: 'link-btn', href: wiktionaryUrl(w.term, w.lang), target: '_blank', rel: 'noopener' }, 'Voir dans le Wiktionnaire')));
   if (!app.settings.simpleMode) root.append(testCard(w));
@@ -48,7 +52,7 @@ function testCard(w) {
   const box = h('section', { class: 'card stack', 'aria-label': 'Test d\'acquisition' });
   box.append(h('h2', { class: 'headline' }, w.acquiredAt ? 'Mot acquis' : 'L\'employer pour de vrai'),
     h('p', { class: 'ink2' }, w.acquiredAt ? 'Tu peux le retester quand tu veux.' : 'Écris une phrase à toi avec ce mot. Il est acquis après deux phrases justes.'));
-  const ta = h('textarea', { class: 'input serif', rows: 3, 'aria-label': 'Ta phrase', placeholder: `Une phrase avec « ${w.term} »` });
+  const ta = autogrow(h('textarea', { class: 'input serif', rows: 3, 'aria-label': 'Ta phrase', placeholder: `Une phrase avec « ${w.term} »` }));
   const out = h('div', { class: 'stack', role: 'status', 'aria-live': 'polite' });
   const mark = async (ok, sentence) => {
     const box0 = ok ? Math.min(4, (w.box || 0) + 1) : 0;
@@ -78,31 +82,42 @@ function testCard(w) {
 }
 
 export function openWordSheet({ bookId = null, word = null, term = '' } = {}) {
-  const s = { term: word ? word.term : term, definition: word ? word.definition || '' : '', example: word ? word.example || '' : '', bookId: word ? word.bookId : bookId, lang: word ? word.lang : 'fr', origin: word ? word.definitionOrigin : 'user', pos: word ? word.partOfSpeech : undefined };
-  let status, defTa, exInput;
+  const s = { term: word ? word.term : term, definition: word ? word.definition || '' : '', example: word ? word.example || '' : '', exAuto: false, bookId: word ? word.bookId : bookId, lang: word ? word.lang : 'fr', origin: word ? word.definitionOrigin : 'user', pos: word ? word.partOfSpeech : undefined };
+  let status, defTa, exTa;
+  let exBtn;
+  const setExample = (v, auto) => { s.example = v; s.exAuto = auto; exTa.value = v; exTa.fit(); if (exBtn) exBtn.lastChild.textContent = v ? 'Autre exemple' : 'Proposer un exemple'; };
+  const setDefinition = (v) => { s.definition = v; defTa.value = v; defTa.fit(); };
   sheet({ title: word ? 'Modifier le mot' : 'Nouveau mot', full: true, content: (body) => {
-    const t = h('input', { class: 'input', value: s.term, autofocus: '', autocapitalize: 'off', oninput: (e) => (s.term = e.target.value) });
-    defTa = h('textarea', { class: 'input', rows: 4, placeholder: 'Définition', oninput: (e) => { s.definition = e.target.value; s.origin = 'user'; } }, s.definition);
-    exInput = h('input', { class: 'input serif', value: s.example, placeholder: 'Facultatif', oninput: (e) => (s.example = e.target.value) });
+    const t = h('input', { class: 'input serif term-input', value: s.term, autofocus: '', autocapitalize: 'off', autocomplete: 'off', oninput: (e) => (s.term = e.target.value) });
+    defTa = autogrow(h('textarea', { class: 'input serif', rows: 3, placeholder: 'Ce que le mot veut dire', oninput: (e) => { s.definition = e.target.value; s.origin = 'user'; } }, s.definition));
+    exTa = autogrow(h('textarea', { class: 'input serif', rows: 2, placeholder: 'Une phrase qui te parle (facultatif)', oninput: (e) => { s.example = e.target.value; s.exAuto = false; } }, s.example));
     status = h('p', { class: 'hint', role: 'status', 'aria-live': 'polite' });
     const bookSel = h('select', { class: 'input', onchange: (e) => (s.bookId = e.target.value || null) }, h('option', { value: '' }, 'Sans livre'), app.books.map((b) => h('option', { value: b.id, selected: b.id === s.bookId }, b.title)));
-    const getDef = h('button', { class: 'btn sec small', onclick: async () => {
-      if (!s.term.trim()) { status.textContent = 'Écris d\'abord le mot.'; return; }
+    const needTerm = () => { if (!s.term.trim()) { status.textContent = 'Écris d\'abord le mot.'; return true; } return false; };
+    const getDef = h('button', { class: 'chip', onclick: async () => {
+      if (needTerm()) return;
       status.textContent = 'Recherche en cours';
       const r = await lookup(s.term, s.lang);
-      if (r) { s.definition = r.definition; defTa.value = r.definition; if (r.example && !s.example) { s.example = r.example; exInput.value = r.example; } s.pos = r.partOfSpeech; s.origin = 'user'; status.textContent = 'Définition du Wiktionnaire. Modifie-la si besoin.'; }
+      if (r) { setDefinition(r.definition); if (r.example && (!s.example || s.exAuto)) setExample(r.example, true); s.pos = r.partOfSpeech; s.origin = 'user'; status.textContent = 'Définition du Wiktionnaire. Modifie-la si besoin.'; }
       else status.textContent = 'Rien trouvé. Écris ta propre définition.';
     } }, 'Chercher la définition');
-    const row = h('div', { class: 'stack' }, getDef);
-    if (aiAvailable('define-word')) row.append(h('button', { class: 'btn sec small', onclick: async () => {
-      if (!s.term.trim()) { status.textContent = 'Écris d\'abord le mot.'; return; }
-      const payload = { term: s.term.trim().slice(0, 60), lang: s.lang };
-      if (!(await confirmAiSend('define-word', payload))) return;
+    const row = h('div', { class: 'chips' }, getDef);
+    const payload = (extra = {}) => { const style = styleFor(activeProfile()); return { term: s.term.trim().slice(0, 60), lang: s.lang, ...(style ? { style } : {}), ...extra }; };
+    const askAi = async (p, apply, done) => {
+      if (!(await confirmAiSend('define-word', p))) return;
       status.textContent = 'Recherche en cours';
-      try { const r = await callAi('define-word', payload); s.definition = r.definition; defTa.value = r.definition; s.pos = r.partOfSpeech; if (r.example && !s.example) { s.example = r.example; exInput.value = r.example; } s.origin = 'ai'; status.textContent = 'Définition rédigée par IA. Relis-la, elle sera étiquetée.'; }
-      catch (e) { status.textContent = (e instanceof AiError ? e.message : 'La définition a échoué.') + ' Tu peux la chercher au Wiktionnaire.'; }
-    } }, icon('sparkle'), 'Définir avec l\'IA'));
-    body.append(field('Mot', t), row, status, field('Définition', defTa), field('Exemple', exInput), field('Livre', bookSel), h('div', { class: 'field' }, h('span', { class: 'label' }, 'Langue'), segmented(app.settings.langs.map((l) => [l, l.toUpperCase()]), s.lang, (v) => (s.lang = v), 'Langue du mot')));
+      try { apply(await callAi('define-word', p)); status.textContent = done; }
+      catch (e) { status.textContent = (e instanceof AiError ? e.message : 'La demande a échoué.') + ' Tu peux la chercher au Wiktionnaire.'; }
+    };
+    const exampleRow = h('div', { class: 'chips' });
+    if (aiAvailable('define-word')) {
+      row.append(h('button', { class: 'chip', onclick: () => { if (needTerm()) return; askAi(payload(), (r) => { setDefinition(r.definition); s.pos = r.partOfSpeech; if (r.example && (!s.example || s.exAuto)) setExample(r.example, true); s.origin = 'ai'; }, 'Définition rédigée par IA. Relis-la, elle sera étiquetée.'); } }, icon('sparkle'), 'Définir avec l\'IA'));
+      exBtn = h('button', { class: 'chip', onclick: () => { if (needTerm()) return; askAi(payload(s.example ? { avoid: s.example.slice(0, 200) } : {}), (r) => { if (r.example) setExample(r.example, true); }, `Nouvel exemple, profil « ${activeProfile().name} ». Change de profil dans Réglages, IA.`); } }, icon('sparkle'), s.example ? 'Autre exemple' : 'Proposer un exemple');
+      exampleRow.append(exBtn);
+    }
+    body.append(field('Mot', t), row, status,
+      h('div', { class: 'word-card stack' }, field('Définition', defTa), field('Exemple', exTa), exampleRow.children.length ? exampleRow : null),
+      field('Livre', bookSel), h('div', { class: 'field' }, h('span', { class: 'label' }, 'Langue'), segmented(app.settings.langs.map((l) => [l, l.toUpperCase()]), s.lang, (v) => (s.lang = v), 'Langue du mot')));
   }, footer: (f, api) => f.append(h('button', { class: 'btn block', onclick: async () => {
     const term = s.term.trim();
     if (!term) { status.textContent = 'Le mot est obligatoire.'; return; }

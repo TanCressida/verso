@@ -2,8 +2,8 @@ import { h, clear, icon, append } from './dom.js';
 import { sheet, toast, go } from './shell.js';
 import { field, segmented } from './components.js';
 import { app, rhythmSessions, addSession, deleteSession, undoDelete, readingBooks, bookById, bookStats, today, rhythm, saveBook } from '../app.js';
-import { suggestedChip, validateMinutes, timerMinutes, CATCHUP_DAYS_BACK } from '../domain/rhythm.js';
-import { dayToISO, formatDay, dayName } from '../domain/time.js';
+import { suggestedChip, validateMinutes, timerMinutes, CATCHUP_DAYS_BACK, goalUnit, derivePages, fmtUnit, MAX_SESSION_PAGES } from '../domain/rhythm.js';
+import { dayToISO, formatDay, dayName, weekStart } from '../domain/time.js';
 import { SUPPORTS } from '../data/defaults.js';
 import { tick, tickDouble } from './haptic.js';
 
@@ -20,9 +20,11 @@ export function openSessionSheet(opts = {}) {
   const state = {
     bookId: opts.bookId !== undefined ? opts.bookId : t0?.bookId ?? (books[0] ? books[0].id : null),
     minutes: opts.minutes ?? suggestedChip(sessionsForChip),
-    page: '', day: opts.day ?? today(), support: app.settings.defaultSupport, confirmBig: false,
+    page: '', pages: '', pagesTouched: false, pageTouched: false, day: opts.day ?? today(), support: app.settings.defaultSupport, confirmBig: false, confirmNoPages: false,
   };
-  let minutesInput, ruler, pageInput, saveBtn, msg, timerBox, timerTick;
+  let minutesInput, ruler, pageInput, pagesInput, saveBtn, msg, timerBox, timerTick;
+  const prevPage = () => (state.bookId && bookById(state.bookId) ? bookStats(bookById(state.bookId)).lastPage : null);
+  const unitOfDay = () => goalUnit(app.settings.goalHistory, weekStart(state.day));
   let syncing = false;
 
   const setMinutes = (m, fromRuler = false) => {
@@ -64,17 +66,30 @@ export function openSessionSheet(opts = {}) {
     for (const m of [5, 10, 20, 30, 45]) chipRow.append(h('button', { class: 'chip', onclick: () => setMinutes(m) }, `${m} min`));
     body.append(chipRow);
 
+    const pagesSlot = h('div', { class: 'stack' });
+    body.append(pagesSlot);
     // Chronomètre facultatif
     timerBox = h('div', { class: 'card stack' });
     body.append(timerBox);
     renderTimer();
 
-    pageInput = h('input', { class: 'input mono', type: 'text', inputmode: 'numeric', pattern: '[0-9]*', placeholder: 'Facultatif', oninput: (e) => (state.page = e.target.value.replace(/\D/g, '')) });
+    pageInput = h('input', { class: 'input mono', type: 'text', inputmode: 'numeric', pattern: '[0-9]*', placeholder: 'Facultatif', oninput: (e) => {
+      state.page = e.target.value.replace(/\D/g, ''); state.pageTouched = true; state.confirmNoPages = false;
+      if (!state.pagesTouched) { const d = derivePages(parseInt(state.page, 10), prevPage()); state.pages = d ? String(d) : ''; pagesInput.value = state.pages; }
+    } });
+    pagesInput = h('input', { class: 'input mono', type: 'text', inputmode: 'numeric', pattern: '[0-9]*', placeholder: unitOfDay() === 'pages' ? 'À noter' : 'Facultatif', 'aria-label': 'Pages lues', oninput: (e) => {
+      state.pages = e.target.value.replace(/\D/g, ''); state.pagesTouched = true; state.confirmNoPages = false;
+      const pv = prevPage();
+      if (!state.pageTouched && pv && state.pages) { state.page = String(pv + parseInt(state.pages, 10)); pageInput.value = state.page; }
+    } });
     const dayOpts = [];
     for (let i = 0; i <= CATCHUP_DAYS_BACK; i++) { const d = today() - i; dayOpts.push(h('option', { value: String(d), selected: d === state.day }, i === 0 ? 'Aujourd\'hui' : i === 1 ? 'Hier' : `${dayName(d)} ${formatDay(d)}`)); }
     const daySel = h('select', { class: 'input', onchange: (e) => (state.day = Number(e.target.value)) }, dayOpts);
     const lastPage = state.bookId ? bookStats(bookById(state.bookId) || {}).lastPage : null;
-    body.append(h('div', { class: 'stack' }, field(lastPage ? `Page atteinte (dernière : ${lastPage})` : 'Page atteinte', pageInput), field('Jour', daySel), h('div', { class: 'field' }, h('span', { class: 'label', id: 'sup-l' }, 'Support'), segmented(SUPPORTS, state.support, (v) => (state.support = v), 'Support de lecture'))));
+    const pagesField = field('Pages lues', pagesInput, unitOfDay() === 'pages' ? 'Elles comptent dans ton objectif de la semaine.' : undefined);
+    const pageField = field(lastPage ? `Page atteinte (dernière : ${lastPage})` : 'Page atteinte', pageInput);
+    if (unitOfDay() === 'pages') pagesSlot.append(pagesField, pageField);
+    body.append(h('div', { class: 'stack' }, ...(unitOfDay() === 'pages' ? [] : [pageField, pagesField]), field('Jour', daySel), h('div', { class: 'field' }, h('span', { class: 'label', id: 'sup-l' }, 'Support'), segmented(SUPPORTS, state.support, (v) => (state.support = v), 'Support de lecture'))));
     msg = h('p', { class: 'err', role: 'alert', style: { margin: '0 0 10px', textAlign: 'center' } });
     body._api = api;
   };
@@ -110,22 +125,26 @@ export function openSessionSheet(opts = {}) {
     const v = validateMinutes(state.minutes);
     if (!v.ok) { msg.textContent = 'Indique entre 1 et 600 minutes.'; return; }
     if (v.needsConfirm && !state.confirmBig) { state.confirmBig = true; updateSave(); msg.textContent = `${state.minutes} min, c'est long. Touche encore pour confirmer.`; return; }
-    saveBtn.disabled = true;
     const page = state.page ? parseInt(state.page, 10) : undefined;
+    const pagesIn = state.pages ? parseInt(state.pages, 10) : undefined;
+    if (pagesIn !== undefined && (pagesIn < 1 || pagesIn > MAX_SESSION_PAGES)) { msg.textContent = `Pages lues : entre 1 et ${MAX_SESSION_PAGES}.`; return; }
+    const unit = unitOfDay();
+    if (unit === 'pages' && !pagesIn && !(page && derivePages(page, prevPage())) && !state.confirmNoPages) { state.confirmNoPages = true; msg.textContent = 'Sans pages lues, cette séance ne compte pas dans ton objectif en pages. Touche encore pour l\'enregistrer quand même.'; return; }
+    saveBtn.disabled = true;
     const book = state.bookId ? bookById(state.bookId) : null;
-    const prevPage = book ? bookStats(book).lastPage : null;
+    const prevPageV = prevPage();
     try {
       const day = dayToISO(state.day);
-      const s = await addSession({ bookId: state.bookId, minutes: state.minutes, pageTo: page, day, support: state.support });
+      const s = await addSession({ bookId: state.bookId, minutes: state.minutes, pageTo: page, pages: pagesIn, day, support: state.support });
       tickDouble();
       setTimer(null);
       const r = rhythm();
       saveBtn.replaceChildren(svgCheck(), ' Enregistré');
-      msg.replaceWith(h('p', { role: 'status', class: 'headline', style: { textAlign: 'center' } }, `Séance enregistrée : ${state.minutes} minutes.`));
+      msg.replaceWith(h('p', { role: 'status', class: 'headline', style: { textAlign: 'center' } }, `Séance enregistrée : ${state.minutes} minutes${s.pages ? `, ${fmtUnit(s.pages, 'pages')}` : ''}.`));
       setTimeout(() => {
         api.close();
-        const rel = page && prevPage && page < prevPage ? ` Page ${page}, relecture ?` : '';
-        const tail = r.accomplished ? 'Semaine accomplie.' : r.remaining ? `Il reste ${r.remaining} min d'ici dimanche.` : '';
+        const rel = page && prevPageV && page < prevPageV ? ` Page ${page}, relecture ?` : '';
+        const tail = r.accomplished ? 'Semaine accomplie.' : r.remaining ? `Il reste ${fmtUnit(r.remaining, r.unit)} d'ici dimanche.` : '';
         toast(`Séance notée.${rel} ${tail}`.trim(), { action: 'Annuler', onAction: async () => { await deleteSession(s.id); toast('Séance supprimée.'); } });
         if (book && page && book.pageCount && page >= book.pageCount) { import('./screens/book.js').then((m) => m.openFinishSheet(book.id)); }
       }, 750);

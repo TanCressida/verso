@@ -1,7 +1,8 @@
 import { h, icon, clear } from '../dom.js';
 import { go, setTint } from '../shell.js';
 import { coverEl, ribbon, empty, bookTint } from '../components.js';
-import { app, rhythmSessions, readingBooks, bookStats, rhythm, today, todayIso, minutesByDay, sessionsOf, addSession, toggleLightWeek } from '../../app.js';
+import { fmtUnit } from '../../domain/rhythm.js';
+import { app, rhythmSessions, readingBooks, bookStats, rhythm, today, todayIso, minutesByDay, valueByDay, sessionsOf, addSession, toggleLightWeek } from '../../app.js';
 import { momentPhrase, greeting } from '../../domain/moment.js';
 import { formatMinutes, dayName, weekdayIndex, formatDay, weekStart } from '../../domain/time.js';
 import { openSessionSheet } from '../session-sheet.js';
@@ -119,7 +120,7 @@ function conditionalCard(r, t, books) {
   const firstDay = rhythmSessions().reduce((m, x) => Math.min(m, x.day), Infinity);
   if (r.suggestLight && firstDay < r.weekStart) {
     return h('section', { class: 'card stack', 'aria-label': 'Semaine chargée' },
-      h('p', { class: 'headline' }, `Cette semaine est chargée. L'alléger à ${Math.round(r.goalWeek / 2 / 5) * 5} min la rendrait atteignable.`),
+      h('p', { class: 'headline' }, `Cette semaine est chargée. L'alléger à ${fmtUnit(Math.round(r.goalWeek / 2 / 5) * 5, r.unit)} la rendrait atteignable.`),
       h('div', { class: 'chips' }, h('button', { class: 'chip', onclick: async () => { await toggleLightWeek(); toast('Semaine allégée. Elle compte autant.'); } }, 'Alléger la semaine')));
   }
   // 3. Recommandation proche de la fin d'un livre
@@ -136,24 +137,27 @@ function conditionalCard(r, t, books) {
 const dayIso = (d) => new Date(d * 86400000).toISOString().slice(0, 10);
 
 function weekCard(r, t) {
-  const idx = minutesByDay();
+  const u = r.unit;
+  const uTxt = u === 'pages' ? 'pages' : 'min';
+  const idx = valueByDay(u);
   const w = r.weekStart;
   const days = [];
-  const max = Math.max(60, ...[0, 1, 2, 3, 4, 5, 6].map((i) => idx.get(w + i) || 0));
+  const max = Math.max(u === 'pages' ? 30 : 60, ...[0, 1, 2, 3, 4, 5, 6].map((i) => idx.get(w + i) || 0));
   const names = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
   for (let i = 0; i < 7; i++) {
     const m = idx.get(w + i) || 0;
     const hgt = m ? Math.max(6, Math.round((m / max) * 48)) : 4;
-    days.push(h('div', { class: w + i === t ? 'today' : '', role: 'img', 'aria-label': `${dayName(w + i)} : ${m ? m + ' minutes' : 'rien noté'}` }, h('span', { class: 'spine' + (m ? '' : ' none'), style: { '--bh': hgt } }), h('span', { class: 'd', 'aria-hidden': 'true' }, names[i])));
+    days.push(h('div', { class: w + i === t ? 'today' : '', role: 'img', 'aria-label': `${dayName(w + i)} : ${m ? (u === 'pages' ? m + ' pages' : m + ' minutes') : 'rien noté'}` }, h('span', { class: 'spine' + (m ? '' : ' none'), style: { '--bh': hgt } }), h('span', { class: 'd', 'aria-hidden': 'true' }, names[i])));
   }
   const dots = h('div', { class: 'dots', 'aria-hidden': 'true' }, r.window.days.map((d) => h('i', { class: d.present ? 'on' : '' })));
-  const pct = Math.min(100, Math.round((r.weekMinutes / Math.max(1, r.goalEff)) * 100));
+  const pct = Math.min(100, Math.round((r.weekValue / Math.max(1, r.goalEff)) * 100));
   return h('section', { class: 'card stack', 'aria-label': 'Cette semaine' },
-    h('div', { class: 'row-flex between' }, h('h2', { class: 'headline' }, r.light ? 'Cette semaine, allégée' : 'Cette semaine'), h('span', { class: 'num-3' }, h('span', null, r.weekMinutes), h('span', { class: 'ink2', style: { fontSize: '.8em', fontWeight: 500 } }, ` / ${r.goalEff} min`))),
-    ribbon(pct, { label: 'Minutes de la semaine', shine: r.accomplished }),
+    h('div', { class: 'row-flex between' }, h('h2', { class: 'headline' }, r.light ? 'Cette semaine, allégée' : 'Cette semaine'), h('span', { class: 'num-3' }, h('span', null, r.weekValue), h('span', { class: 'ink2', style: { fontSize: '.8em', fontWeight: 500 } }, ` / ${r.goalEff} ${uTxt}`))),
+    ribbon(pct, { label: u === 'pages' ? 'Pages de la semaine' : 'Minutes de la semaine', shine: r.accomplished }),
     h('div', { class: 'days' }, days),
     h('div', { class: 'row-flex between' }, h('span', { class: 'note ink2' }, `${r.window.count} jours sur 14`), dots),
-    r.accomplished ? h('p', { class: 'note' }, 'Semaine accomplie. Les minutes en plus restent dans ton cumul.') : r.remaining > 0 ? h('p', { class: 'note ink2' }, `Il reste ${formatMinutes(r.remaining)} d'ici dimanche${r.perDay ? `, soit ${r.perDay} min par jour` : ''}.`) : null,
+    r.accomplished ? h('p', { class: 'note' }, `Semaine accomplie. Les ${u === 'pages' ? 'pages' : 'minutes'} en plus restent dans ton cumul.`) : r.remaining > 0 ? h('p', { class: 'note ink2' }, `Il reste ${u === 'pages' ? fmtUnit(r.remaining, u) : formatMinutes(r.remaining)} d'ici dimanche${r.perDay ? `, soit ${fmtUnit(r.perDay, u)} par jour` : ''}.`) : null,
+    u === 'pages' && r.dayMinutes > 0 && r.dayValue === 0 ? h('p', { class: 'note ink2' }, 'Tu as lu aujourd\'hui, mais sans noter de pages : elles ne comptent pas dans ton objectif.') : null,
     h('p', { class: 'sr' }, `${r.window.count} jours lus sur les 14 derniers jours.`));
 }
 

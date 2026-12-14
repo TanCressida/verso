@@ -137,17 +137,26 @@ var cut = (s, n) => String(s ?? "").replace(/[<>]/g, "").slice(0, n);
 var spec = {
   name: "define-word",
   dailyCap: 40,
-  maxTokens: 200,
-  system: `Tu es un lexicographe. Donne une d\xE9finition courte, exacte et neutre d'un mot. ${INJECTION_NOTE} Format : {"definition": string (280 caract\xE8res max), "partOfSpeech": string, "example": string (une phrase courte)}.`,
+  maxTokens: 300,
+  system: `Tu es un lexicographe. Donne une d\xE9finition courte, exacte et neutre d'un mot, puis une phrase d'exemple. L'exemple emploie le mot dans son sens exact, en une phrase de 160 caract\xE8res maximum, concr\xE8te et m\xE9morable. Si un profil de lecteur est fourni, place l'exemple dans une situation plausible de son quotidien ou de ses centres d'int\xE9r\xEAt, sans inventer de fait pr\xE9cis sur lui (pas de pr\xE9nom, d'employeur ni de lieu). Si le tutoiement est demand\xE9, utilise \xAB tu \xBB quand une adresse directe est naturelle, sinon une phrase impersonnelle. Sans profil, l'exemple reste neutre. Si une phrase \xE0 \xE9viter est fournie, propose un exemple diff\xE9rent. ${INJECTION_NOTE} Format : {"definition": string (280 caract\xE8res max), "partOfSpeech": string, "example": string}.`,
   validate: (b) => {
     const o = b ?? {};
     const lang = str(o.lang, 5);
     if (!["fr", "en"].includes(lang)) throw new Fail("invalid_input", 400);
-    return { term: str(o.term, 60), lang, context: str(o.context, 300, { req: false }) };
+    let style = null;
+    if (o.style !== void 0 && o.style !== null) {
+      const st = o.style;
+      if (typeof st !== "object") throw new Fail("invalid_input", 400);
+      const interests = st.interests === void 0 ? [] : list(st.interests, 10).map((x) => str(x, 40));
+      style = { tutoie: st.tutoie === true, about: str(st.about, 300, { req: false }), interests };
+    }
+    return { term: str(o.term, 60), lang, context: str(o.context, 300, { req: false }), style, avoid: str(o.avoid, 200, { req: false }) };
   },
   user: (i) => `Langue : ${i.lang}
 <donnees>${cut(i.term, 60)}</donnees>${i.context ? `
-Phrase d'origine : <donnees>${cut(i.context, 300)}</donnees>` : ""}`,
+Phrase d'origine : <donnees>${cut(i.context, 300)}</donnees>` : ""}${i.style ? `
+Profil du lecteur : tutoiement ${i.style.tutoie ? "oui" : "non"}${i.style.about ? `, quotidien : <donnees>${cut(i.style.about, 300)}</donnees>` : ""}${i.style.interests.length ? `, centres d'int\xE9r\xEAt : <donnees>${cut(i.style.interests.join(", "), 400)}</donnees>` : ""}` : ""}${i.avoid ? `
+Exemple \xE0 \xE9viter : <donnees>${cut(i.avoid, 200)}</donnees>` : ""}`,
   parse: (t) => {
     const j = jsonOf(t);
     const definition = cut(j.definition, 280).trim();

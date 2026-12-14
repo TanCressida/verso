@@ -10,6 +10,11 @@ export const DEFAULT_SETTINGS = {
   ai: { define: false, test: false, resume: false, recommend: false },
   aiConfirm: 'sensitive', recoThreshold: 85, aiDailyCap: 50, aiLogDays: 180,
   apiToken: '', apiBase: DEFAULT_API_BASE,
+  exampleProfileId: 'daily',
+  exampleProfiles: [
+    { id: 'neutral', name: 'Neutre', about: '', tutoie: false, interests: false },
+    { id: 'daily', name: 'Mon quotidien', about: '', tutoie: true, interests: true },
+  ],
   backupDay: 1, suggestAfter: 30, congrats: 'normal', onboarded: false,
 };
 
