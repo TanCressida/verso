@@ -55,6 +55,7 @@ export function addBookScreen() {
   const results = h('div', { class: 'stack', 'aria-live': 'polite' });
   const status = h('p', { class: 'hint', role: 'status' });
   let ctl;
+  const manualFrom = (q) => { const t = (q || '').trim(); const isbn = toIsbn13(t); return openBookForm(null, { draft: isbn ? { isbn13: isbn } : t ? { title: t } : undefined, onSaved: (b) => { toast('Livre ajouté.'); go(`/livres/${b.id}`); } }); };
   const run = async (query) => {
     clear(results); status.textContent = '';
     if (!query.trim()) return;
@@ -63,7 +64,8 @@ export function addBookScreen() {
     ctl && ctl.abort(); ctl = new AbortController();
     try {
       const rs = await searchBooks(query, { signal: ctl.signal });
-      status.textContent = rs.length ? '' : 'Aucun résultat. Essaie le titre seul, ou saisis le livre à la main.';
+      status.textContent = rs.length ? '' : 'Aucun résultat. Les parutions récentes arrivent avec retard dans les catalogues gratuits.';
+      if (!rs.length) results.append(h('button', { class: 'btn block', onclick: () => manualFrom(query) }, toIsbn13(query.trim()) ? 'Ajouter ce livre à la main, ISBN déjà rempli' : `Ajouter « ${query.trim().slice(0, 40)} » à la main`));
       results.append(h('div', { class: 'list rise' }, rs.map((r) => h('button', { class: 'item', onclick: () => pick(r) },
         resultCover(r), h('div', { class: 'grow' }, h('div', { class: 'headline serif', style: { fontWeight: 600 } }, r.title), h('div', { class: 'sub ink2' }, (r.authors || []).join(', ')), h('div', { class: 'ref' }, [r.publisher, r.publishedYear, r.pageCount && `${r.pageCount} p.`].filter(Boolean).join(', '))), icon('chev', 'chev')))));
     } catch (e) { if (e.name !== 'AbortError') status.textContent = 'La recherche n\'a pas abouti. Réessaie ou saisis le livre à la main.'; }
@@ -75,7 +77,7 @@ export function addBookScreen() {
       h('div', { class: 'row-flex' }, h('button', { class: 'btn small grow', onclick: () => run(input.value) }, 'Chercher'), h('button', { class: 'btn sec small grow', onclick: () => openScanner((code) => { input.value = code; run(code); }) }, icon('barcode'), 'Scanner')),
       status, results,
       h('hr', { class: 'hr' }),
-      h('button', { class: 'btn ghost block', onclick: () => openBookForm(null, { onSaved: (b) => { toast('Livre ajouté.'); go(`/livres/${b.id}`); } }) }, 'Saisir à la main')));
+      h('button', { class: 'btn ghost block', onclick: () => manualFrom(input.value) }, 'Saisir à la main')));
   return root;
 }
 
