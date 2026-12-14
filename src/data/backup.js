@@ -80,6 +80,7 @@ export function bookMarkdown(book, { readings = [], sessions = [], quotes = [], 
     '---', '',
   ].filter((l) => l !== null);
   const out = [...y, `# ${book.title}`, ''];
+  if (book.synopsis) out.push('## Synopsis', '', book.synopsis, '');
   const review = readings.map((r) => r.review).filter(Boolean);
   if (review.length) out.push('## Avis', '', ...review, '');
   const qs = quotes.filter((q) => !q.deletedAt);

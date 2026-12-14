@@ -119,7 +119,7 @@ export function newBookDraft(p = {}) {
     isbn13: isbn || undefined, publisher: p.publisher || undefined, publishedYear: p.publishedYear || undefined, lang: p.lang || 'fr',
     pageCount: p.pageCount || undefined, format: p.format || app.settings.defaultSupport, status: p.status || 'toread', owned: p.owned ? 1 : 0,
     location: p.location || undefined, coverSource: p.coverSource || 'typo', coverUrl: p.coverUrl || undefined, coverColor: p.coverColor, coverTint: p.coverTint,
-    coverStatus: p.coverStatus || 'none', notes: p.notes || undefined, titleKey: titleKey(p.title || ''),
+    coverStatus: p.coverStatus || 'none', notes: p.notes || undefined, synopsis: p.synopsis || undefined, titleKey: titleKey(p.title || ''),
   };
 }
 export function findDuplicate(draft) {

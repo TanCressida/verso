@@ -1,4 +1,4 @@
-import { h, clear, icon, append } from '../dom.js';
+import { h, clear, icon, append, autogrow } from '../dom.js';
 import { go, back, sheet, toast, setTint, confirmSheet } from '../shell.js';
 import { coverEl, ribbon, empty, segmented, field, switchRow } from '../components.js';
 import { app, bookById, bookStats, sessionsOf, quotesOf, wordsOf, readingsOf, currentReading, setStatus, finishBook, abandonBook, deleteBook, undoDelete, saveBook, setCover, newBookDraft, findDuplicate, deleteSession, dropCoverCache, saveQuote, deleteQuote } from '../../app.js';
@@ -37,6 +37,13 @@ export function bookScreen(id) {
     stat('Lu', st.minutes ? formatMinutes(st.minutes) : '-'),
     stat('Début', start ? formatDay(dayFromISO(start)) : '-')),
     b.pageCount ? h('div', { style: { marginTop: '16px' } }, ribbon(st.percent, { label: 'Progression du livre' })) : null));
+
+  if (b.synopsis) {
+    const long = b.synopsis.length > 260;
+    const p = h('p', { class: 'serif syn-text' + (long ? ' clamp' : '') }, b.synopsis);
+    const more = long ? h('button', { class: 'plain', 'aria-expanded': 'false', onclick: (e) => { const open = p.classList.toggle('clamp') === false; e.currentTarget.setAttribute('aria-expanded', String(open)); e.currentTarget.textContent = open ? 'Réduire' : 'Lire la suite'; } }, 'Lire la suite') : null;
+    root.append(h('section', { class: 'card stack', 'aria-label': 'Synopsis' }, h('span', { class: 'label' }, 'Synopsis'), p, more));
+  }
 
   // Action principale
   const acts = h('div', { class: 'stack' });
@@ -108,7 +115,7 @@ export function openAbandonSheet(bookId) {
 export function openBookForm(book, { onSaved, draft: pre } = {}) {
   const d = book ? { ...book } : { ...newBookDraft(pre || {}), ...(pre || {}) };
   const authorsStr = (d.authors || []).join(', ');
-  const state = { title: d.title || '', authors: authorsStr, pages: d.pageCount ? String(d.pageCount) : '', isbn: d.isbn13 || '', publisher: d.publisher || '', year: d.publishedYear ? String(d.publishedYear) : '', format: d.format || app.settings.defaultSupport, owned: !!d.owned, location: d.location || '', status: d.status || 'toread' };
+  const state = { title: d.title || '', authors: authorsStr, pages: d.pageCount ? String(d.pageCount) : '', isbn: d.isbn13 || '', publisher: d.publisher || '', year: d.publishedYear ? String(d.publishedYear) : '', format: d.format || app.settings.defaultSupport, owned: !!d.owned, location: d.location || '', status: d.status || 'toread', synopsis: d.synopsis || '' };
   let err;
   const sh = sheet({ title: book ? 'Modifier la fiche' : 'Nouveau livre', full: true, content: (body) => {
     const t = h('input', { class: 'input serif', value: state.title, autofocus: '', oninput: (e) => (state.title = e.target.value) });
@@ -118,15 +125,17 @@ export function openBookForm(book, { onSaved, draft: pre } = {}) {
     const pub = h('input', { class: 'input', value: state.publisher, oninput: (e) => (state.publisher = e.target.value) });
     const y = h('input', { class: 'input mono', inputmode: 'numeric', value: state.year, oninput: (e) => (state.year = e.target.value.replace(/\D/g, '').slice(0, 4)) });
     const loc = h('input', { class: 'input', value: state.location, placeholder: 'Ex. salon, étagère 2', maxlength: 60, oninput: (e) => (state.location = e.target.value) });
+    const syn = h('textarea', { class: 'input grow-ta serif', rows: 3, maxlength: 1500, placeholder: 'Quatrième de couverture, en quelques lignes', oninput: (e) => (state.synopsis = e.target.value) }, state.synopsis);
+    autogrow(syn);
     err = h('p', { class: 'err', role: 'alert' });
-    body.append(field('Titre', t), field('Auteur ou autrice', a), h('div', { class: 'row-flex' }, h('div', { class: 'grow' }, field('Pages', p)), h('div', { class: 'grow' }, field('Année', y))), field('ISBN', i), field('Éditeur', pub),
+    body.append(field('Titre', t), field('Auteur ou autrice', a), h('div', { class: 'row-flex' }, h('div', { class: 'grow' }, field('Pages', p)), h('div', { class: 'grow' }, field('Année', y))), field('ISBN', i), field('Éditeur', pub), field('Synopsis', syn),
       h('div', { class: 'field' }, h('span', { class: 'label' }, 'Support'), segmented(SUPPORTS, state.format, (v) => (state.format = v), 'Support')),
       !book ? h('div', { class: 'field' }, h('span', { class: 'label' }, 'Statut'), segmented([['toread', 'À lire'], ['reading', 'En cours']], state.status, (v) => (state.status = v), 'Statut')) : null,
       !app.settings.simpleMode ? h('div', { class: 'list' }, switchRow('Je possède ce livre', state.owned, (v) => (state.owned = v))) : null,
       !app.settings.simpleMode ? field('Emplacement', loc) : null, err);
   }, footer: (f, api) => f.append(h('button', { class: 'btn block', onclick: async () => {
     if (!state.title.trim()) { err.textContent = 'Le titre est obligatoire.'; return; }
-    const draft = { ...d, ...newBookDraft({ ...d, title: state.title, authors: state.authors.split(',').map((s) => s.trim()).filter(Boolean), isbn13: state.isbn, pageCount: state.pages ? parseInt(state.pages, 10) : undefined, publisher: state.publisher, publishedYear: state.year ? parseInt(state.year, 10) : undefined, format: state.format, owned: state.owned, location: state.location, status: state.status }), id: d.id, coverMediaId: d.coverMediaId, coverUrl: d.coverUrl, coverTint: d.coverTint, coverSource: d.coverSource, coverStatus: d.coverStatus, createdAt: d.createdAt, rev: d.rev };
+    const draft = { ...d, ...newBookDraft({ ...d, title: state.title, authors: state.authors.split(',').map((s) => s.trim()).filter(Boolean), isbn13: state.isbn, pageCount: state.pages ? parseInt(state.pages, 10) : undefined, publisher: state.publisher, publishedYear: state.year ? parseInt(state.year, 10) : undefined, format: state.format, owned: state.owned, location: state.location, status: state.status, synopsis: state.synopsis.trim() || undefined }), id: d.id, coverMediaId: d.coverMediaId, coverUrl: d.coverUrl, coverTint: d.coverTint, coverSource: d.coverSource, coverStatus: d.coverStatus, createdAt: d.createdAt, rev: d.rev };
     if (state.isbn && !draft.isbn13) { err.textContent = 'Cet ISBN n\'est pas valide. Vérifie les chiffres ou laisse le champ vide.'; return; }
     const dup = !book && findDuplicate(draft);
     if (dup && !f.dataset.dupOk) { err.textContent = `« ${dup.title} » est déjà dans ta bibliothèque. Touche encore pour l'ajouter quand même.`; f.dataset.dupOk = '1'; return; }

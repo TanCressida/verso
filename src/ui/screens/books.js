@@ -2,7 +2,7 @@ import { h, clear, icon, debounce } from '../dom.js';
 import { go, toast, sheet } from '../shell.js';
 import { coverEl, ribbon, empty, segmented } from '../components.js';
 import { app, bookStats, setStatus } from '../../app.js';
-import { searchBooks, fetchCover, probeImage, resizeImage } from '../../services/catalog.js';
+import { searchBooks, fetchSynopsis, fetchCover, probeImage, resizeImage } from '../../services/catalog.js';
 import { foldKey } from '../../lib/text.js';
 import { toIsbn13 } from '../../lib/isbn.js';
 import { openBookForm } from './book.js';
@@ -92,9 +92,12 @@ async function pick(r) {
   const sh = sheet({ title: 'Ajouter ce livre', content: (body, api) => {
     const stat = h('p', { class: 'hint', role: 'status' }, 'Récupération de la couverture');
     let chosen = 'toread';
+    const syn = h('p', { class: 'ink2 syn-preview', hidden: '' }, r.synopsis || '');
+    if (r.synopsis) syn.hidden = false;
     body.append(h('div', { class: 'row-flex', style: { alignItems: 'flex-start' } }, resultCover(r), h('div', { class: 'grow' }, h('div', { class: 'h3 serif' }, r.title), h('div', { class: 'ink2' }, (r.authors || []).join(', ')), h('div', { class: 'ref' }, [r.publisher, r.publishedYear, r.pageCount && `${r.pageCount} p.`, r.isbn13].filter(Boolean).join(' · ')))),
-      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Statut'), segmented([['toread', 'À lire'], ['reading', 'Je le lis']], chosen, (v) => (chosen = v), 'Statut')), stat);
+      syn, h('div', { class: 'field' }, h('span', { class: 'label' }, 'Statut'), segmented([['toread', 'À lire'], ['reading', 'Je le lis']], chosen, (v) => (chosen = v), 'Statut')), stat);
     (async () => {
+      fetchSynopsis(r).then((s) => { if (s) { draft.synopsis = s; syn.textContent = s; syn.hidden = false; } });
       let cover = null;
       for (const u of [r.coverUrl, r.altCover, r.isbn13 && `https://covers.openlibrary.org/b/isbn/${r.isbn13}-L.jpg?default=false`].filter(Boolean)) { cover = await fetchCover(u); if (cover) { cover.url = u; break; } }
       if (cover) stat.textContent = 'Couverture trouvée.'; else {
@@ -105,7 +108,7 @@ async function pick(r) {
       draft._ready = true;
     })();
     api.footer.append(h('button', { class: 'btn block', onclick: async () => {
-      const base = newBookDraft({ ...r, status: chosen, coverUrl: draft.coverUrl, coverSource: draft._cover ? (draft._cover.hotlink ? 'hotlink' : 'online') : 'typo', coverStatus: draft._cover ? 'ok' : 'none' });
+      const base = newBookDraft({ ...r, status: chosen, coverUrl: draft.coverUrl, synopsis: draft.synopsis || r.synopsis, coverSource: draft._cover ? (draft._cover.hotlink ? 'hotlink' : 'online') : 'typo', coverStatus: draft._cover ? 'ok' : 'none' });
       const dup = findDuplicate(base);
       if (dup && !api.footer.dataset.ok) { stat.textContent = `« ${dup.title} » est déjà dans ta bibliothèque. Touche encore pour l'ajouter quand même.`; api.footer.dataset.ok = '1'; return; }
       let tint;

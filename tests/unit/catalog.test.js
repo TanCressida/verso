@@ -76,3 +76,15 @@ test('searchBooks ajoute la BnF et reste muet si elle échoue', async () => {
   const ko = async (url) => { if (url.includes('bnf')) throw new TypeError('CORS'); return { ok: true, json: async () => ({ docs: [], items: [] }) }; };
   assert.deepEqual(await searchBooks('9782213736822', { fetchImpl: ko }), []);
 });
+
+import { cleanSynopsis, fetchSynopsis } from '../../src/services/catalog.js';
+
+test('synopsis : nettoyage, Google Books, repli Open Library', async () => {
+  assert.equal(cleanSynopsis('court'), undefined);
+  assert.equal(cleanSynopsis('<p>Un texte assez long pour être gardé comme synopsis.</p><br>Suite &amp; fin du résumé.'), 'Un texte assez long pour être gardé comme synopsis.\n\nSuite & fin du résumé.');
+  const gb = parseGoogleBooks({ items: [{ volumeInfo: { title: 'X', description: 'Un résumé suffisamment long pour être conservé tel quel.', industryIdentifiers: [] } }] });
+  assert.match(gb[0].synopsis, /^Un résumé/);
+  const f = async (url) => ({ ok: true, json: async () => (url.includes('/works/') ? { description: { value: 'Description Open Library assez longue pour passer le seuil.' } } : { items: [] }) });
+  assert.match(await fetchSynopsis({ olKey: '/works/OL123W' }, { fetchImpl: f }), /^Description Open Library/);
+  assert.equal(await fetchSynopsis({ olKey: '/pas/valide' }, { fetchImpl: f }), undefined);
+});

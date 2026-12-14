@@ -18,12 +18,21 @@ async function getJson(url, { fetchImpl = fetch, signal, timeout = 12000 } = {})
 
 const LANG = { fre: 'fr', fra: 'fr', fr: 'fr', eng: 'en', en: 'en', spa: 'es', es: 'es', ger: 'de', deu: 'de', de: 'de', ita: 'it', it: 'it', por: 'pt', pt: 'pt' };
 
+/** Texte de quatrième de couverture propre : sans balises, sans excès. */
+export function cleanSynopsis(t) {
+  if (typeof t !== 'string') return undefined;
+  const s = t.replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  if (s.length < 40) return undefined;
+  return s.length > 1500 ? s.slice(0, 1500).replace(/\s+\S*$/, '') + '.' : s;
+}
+
 export function parseOpenLibrary(json) {
   return (json.docs || []).map((d) => {
     const isbn13 = (d.isbn || []).map(toIsbn13).find(Boolean);
     const lang = (d.language || []).map((l) => LANG[l]).find(Boolean);
     return {
-      source: 'ol', title: d.title, authors: d.author_name || [], isbn13: isbn13 || undefined, publishedYear: d.first_publish_year,
+      source: 'ol', olKey: d.key, title: d.title, authors: d.author_name || [], isbn13: isbn13 || undefined, publishedYear: d.first_publish_year,
       publisher: (d.publisher || [])[0], pageCount: d.number_of_pages_median, lang: lang || undefined,
       coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg?default=false` : isbn13 ? `https://covers.openlibrary.org/b/isbn/${isbn13}-L.jpg?default=false` : undefined,
     };
@@ -40,7 +49,7 @@ export function parseGoogleBooks(json) {
     return {
       source: 'gb', title: v.subtitle ? `${v.title}` : v.title, subtitle: v.subtitle, authors: v.authors || [], isbn13: isbn13 || undefined,
       publishedYear: v.publishedDate ? Number(String(v.publishedDate).slice(0, 4)) || undefined : undefined,
-      publisher: v.publisher, pageCount: v.pageCount || undefined, lang: LANG[v.language] || v.language, coverUrl: thumb,
+      publisher: v.publisher, pageCount: v.pageCount || undefined, lang: LANG[v.language] || v.language, coverUrl: thumb, synopsis: cleanSynopsis(v.description),
     };
   }).filter((x) => x.title);
 }
@@ -68,7 +77,7 @@ export function parseBnf(xml) {
     const year = Number((tagValues(rec, 'dc:date').join(' ').match(/\b(1[5-9]\d\d|20\d\d)\b/) || [])[1]) || undefined;
     const lang = LANG[tagValues(rec, 'dc:language')[0]];
     const publisher = (tagValues(rec, 'dc:publisher')[0] || '').replace(/\s*\(.*$/, '').trim() || undefined;
-    return { source: 'bnf', title, authors, isbn13, publishedYear: year, publisher, pageCount: pages, lang };
+    return { source: 'bnf', title, authors, isbn13, publishedYear: year, publisher, pageCount: pages, lang, synopsis: cleanSynopsis(tagValues(rec, 'dc:description').join('\n')) };
   }).filter((x) => x.title);
 }
 
@@ -95,7 +104,7 @@ export async function searchBooks(query, opts = {}) {
   const out = [];
   const tasks = [];
   const olQ = isbn ? `isbn=${isbn}` : `q=${encodeURIComponent(q)}`;
-  tasks.push(getJson(`${OL}/search.json?${olQ}&limit=10&fields=title,author_name,first_publish_year,isbn,cover_i,publisher,number_of_pages_median,language`, opts).then(parseOpenLibrary).catch(() => []));
+  tasks.push(getJson(`${OL}/search.json?${olQ}&limit=10&fields=key,title,author_name,first_publish_year,isbn,cover_i,publisher,number_of_pages_median,language`, opts).then(parseOpenLibrary).catch(() => []));
   tasks.push(getJson(`${GB}?q=${isbn ? 'isbn:' + isbn : encodeURIComponent(q)}&maxResults=10&printType=books`, opts).then(parseGoogleBooks).catch(() => []));
   tasks.push(getText(bnfUrl(q, isbn), opts).then(parseBnf).catch(() => []));
   const [a, b, c] = await Promise.all(tasks);
@@ -104,10 +113,22 @@ export async function searchBooks(query, opts = {}) {
   for (const r of [...a, ...b, ...c]) {
     const k = r.isbn13 || `${r.title.toLowerCase()}|${(r.authors[0] || '').toLowerCase()}`;
     const ex = out.find((x) => (x.isbn13 && x.isbn13 === r.isbn13) || `${x.title.toLowerCase()}|${(x.authors[0] || '').toLowerCase()}` === k);
-    if (ex) { for (const f of ['pageCount', 'publisher', 'isbn13', 'coverUrl', 'lang', 'publishedYear']) if (!ex[f] && r[f]) ex[f] = r[f]; ex.altCover = ex.altCover || (r.coverUrl !== ex.coverUrl ? r.coverUrl : undefined); continue; }
+    if (ex) { for (const f of ['pageCount', 'publisher', 'isbn13', 'coverUrl', 'lang', 'publishedYear', 'synopsis', 'olKey']) if (!ex[f] && r[f]) ex[f] = r[f]; ex.altCover = ex.altCover || (r.coverUrl !== ex.coverUrl ? r.coverUrl : undefined); continue; }
     if (!seen.has(k)) { seen.add(k); out.push({ ...r }); }
   }
   return out;
+}
+
+/** Cherche le synopsis quand la recherche n'en a pas donné : fiche Open Library, puis Google Books par ISBN. */
+export async function fetchSynopsis(r, opts = {}) {
+  if (r.synopsis) return r.synopsis;
+  if (r.olKey && /^\/works\/OL\d+W$/.test(r.olKey)) {
+    try { const j = await getJson(`${OL}${r.olKey}.json`, opts); const d = typeof j.description === 'string' ? j.description : j.description && j.description.value; const s = cleanSynopsis(d); if (s) return s; } catch {}
+  }
+  if (r.isbn13) {
+    try { const j = await getJson(`${GB}?q=isbn:${r.isbn13}&maxResults=3&printType=books`, opts); const s = parseGoogleBooks(j).map((x) => x.synopsis).find(Boolean); if (s) return s; } catch {}
+  }
+  return undefined;
 }
 
 /** Récupère une image et vérifie qu'elle ressemble à une vraie couverture. Renvoie {blob,w,h} ou null. */
