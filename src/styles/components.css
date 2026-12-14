@@ -1,6 +1,6 @@
 /* Coque */
 #app { min-height: 100dvh; }
-.screen { padding: max(env(safe-area-inset-top), 20px) var(--m) calc(var(--tabbar-h) + max(env(safe-area-inset-bottom), 12px) + 40px); max-width: 640px; margin: 0 auto; outline: none; }
+.screen { padding: calc(max(env(safe-area-inset-top), 6px) + 14px) var(--m) calc(var(--tabbar-h) + max(env(safe-area-inset-bottom), 12px) + 40px); max-width: 640px; margin: 0 auto; outline: none; }
 .screen > * + * { margin-top: 32px; }
 .screen > .tight + * { margin-top: 12px; }
 .stack > * + * { margin-top: var(--g); }
