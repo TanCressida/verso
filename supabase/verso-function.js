@@ -20,8 +20,8 @@ function safeEqual(a, b) {
   return d === 0;
 }
 function cors(origin) {
-  const allowed = (Deno.env.get("VERSO_ALLOWED_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  const ok = !!origin && allowed.includes(origin);
+  const allowed = (Deno.env.get("VERSO_ALLOWED_ORIGINS") ?? "").split(",").map((s) => s.trim().replace(/\/+$/, "").toLowerCase()).filter(Boolean);
+  const ok = !!origin && allowed.includes(origin.toLowerCase());
   return {
     ok,
     headers: {
