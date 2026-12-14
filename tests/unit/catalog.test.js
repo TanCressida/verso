@@ -30,3 +30,49 @@ test('searchBooks : fusion par ISBN, résiste à une source en panne', async () 
   assert.deepEqual(await searchBooks('x', { fetchImpl: none }), []);
   assert.deepEqual(await searchBooks('  '), []);
 });
+
+import { parseBnf, bnfPerson, bnfUrl } from '../../src/services/catalog.js';
+
+const BNF_XML = `<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/"><srw:records><srw:record><srw:recordData><oai_dc:dc xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:oai_dc="x">
+<dc:title>Les robots, le Pape, l&apos;IA et nous / David Lisnard, Romain Marsily</dc:title>
+<dc:creator>Lisnard, David (1969-....). Auteur du texte</dc:creator>
+<dc:creator>Marsily, Romain. Auteur du texte</dc:creator>
+<dc:publisher>Fayard (Paris)</dc:publisher>
+<dc:date>2026</dc:date>
+<dc:identifier>ISBN 9782213736822</dc:identifier>
+<dc:format>1 vol. (124 p.) ; 19 cm</dc:format>
+<dc:language>fre</dc:language>
+</oai_dc:dc></srw:recordData></srw:record></srw:records></srw:searchRetrieveResponse>`;
+
+test('parseBnf lit une notice Dublin Core', () => {
+  const [b] = parseBnf(BNF_XML);
+  assert.equal(b.title, "Les robots, le Pape, l'IA et nous");
+  assert.deepEqual(b.authors, ['David Lisnard', 'Romain Marsily']);
+  assert.equal(b.isbn13, '9782213736822');
+  assert.equal(b.pageCount, 124);
+  assert.equal(b.publisher, 'Fayard');
+  assert.equal(b.publishedYear, 2026);
+  assert.equal(b.lang, 'fr');
+});
+
+test('parseBnf tolère une réponse vide ou cassée', () => {
+  assert.deepEqual(parseBnf(''), []);
+  assert.deepEqual(parseBnf('<html>erreur</html>'), []);
+});
+
+test('bnfPerson et bnfUrl', () => {
+  assert.equal(bnfPerson('Camus, Albert (1913-1960)'), 'Albert Camus');
+  assert.match(bnfUrl('x', '9782213736822'), /bib\.isbn%20all%20%229782213736822%22/);
+});
+
+test('searchBooks ajoute la BnF et reste muet si elle échoue', async () => {
+  const ok = async (url) => {
+    if (url.includes('catalogue.bnf.fr')) return { ok: true, text: async () => BNF_XML };
+    return { ok: true, json: async () => ({ docs: [], items: [] }) };
+  };
+  const r = await searchBooks('9782213736822', { fetchImpl: ok });
+  assert.equal(r.length, 1);
+  assert.equal(r[0].pageCount, 124);
+  const ko = async (url) => { if (url.includes('bnf')) throw new TypeError('CORS'); return { ok: true, json: async () => ({ docs: [], items: [] }) }; };
+  assert.deepEqual(await searchBooks('9782213736822', { fetchImpl: ko }), []);
+});

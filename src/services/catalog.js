@@ -3,6 +3,7 @@ import { toIsbn13 } from '../lib/isbn.js';
 
 const OL = 'https://openlibrary.org';
 const GB = 'https://www.googleapis.com/books/v1/volumes';
+const BNF = 'https://catalogue.bnf.fr/api/SRU';
 
 async function getJson(url, { fetchImpl = fetch, signal, timeout = 12000 } = {}) {
   const ctl = new AbortController();
@@ -44,6 +45,49 @@ export function parseGoogleBooks(json) {
   }).filter((x) => x.title);
 }
 
+const decodeXml = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const tagValues = (xml, tag) => [...xml.matchAll(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) => decodeXml(m[1]));
+
+/** « Lisnard, David (1969-....). Auteur du texte » devient « David Lisnard ». */
+export function bnfPerson(raw) {
+  let n = raw.replace(/\(.*?\)/g, ' ').split(/\.\s+[A-ZÉ][^,]*$/)[0].replace(/\.$/, '').trim();
+  const m = n.match(/^([^,]+),\s*(.+)$/);
+  if (m) n = `${m[2].trim()} ${m[1].trim()}`;
+  return n.replace(/\s+/g, ' ');
+}
+
+/** Réponse SRU de la BnF (Dublin Core) : le dépôt légal couvre les parutions françaises récentes. */
+export function parseBnf(xml) {
+  return String(xml || '').split(/<srw:record>/).slice(1).map((rec) => {
+    const title = (tagValues(rec, 'dc:title')[0] || '').split(/\s+\/\s+/)[0].replace(/\s+:\s+.*$/, '').trim();
+    const ids = tagValues(rec, 'dc:identifier').join(' ');
+    const isbn13 = [...ids.matchAll(/\b(97[89][\d-]{10,14}|\d{9}[\dXx])\b/g)].map((m) => toIsbn13(m[1])).find(Boolean);
+    const fmt = tagValues(rec, 'dc:format').join(' ');
+    const pages = Number((fmt.match(/(\d{1,4})\s*(?:p\.|pages?)/) || [])[1]) || undefined;
+    const authors = [...new Set(tagValues(rec, 'dc:creator').map(bnfPerson).filter(Boolean))];
+    const year = Number((tagValues(rec, 'dc:date').join(' ').match(/\b(1[5-9]\d\d|20\d\d)\b/) || [])[1]) || undefined;
+    const lang = LANG[tagValues(rec, 'dc:language')[0]];
+    const publisher = (tagValues(rec, 'dc:publisher')[0] || '').replace(/\s*\(.*$/, '').trim() || undefined;
+    return { source: 'bnf', title, authors, isbn13, publishedYear: year, publisher, pageCount: pages, lang };
+  }).filter((x) => x.title);
+}
+
+async function getText(url, { fetchImpl = fetch, signal, timeout = 12000 } = {}) {
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), timeout);
+  signal && signal.addEventListener('abort', () => ctl.abort());
+  try {
+    const r = await fetchImpl(url, { signal: ctl.signal });
+    if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+    return await r.text();
+  } finally { clearTimeout(to); }
+}
+
+export function bnfUrl(q, isbn) {
+  const cql = isbn ? `bib.isbn all "${isbn}"` : `bib.anywhere all "${q.replace(/"/g, ' ')}"`;
+  return `${BNF}?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=10&query=${encodeURIComponent(cql)}`;
+}
+
 export async function searchBooks(query, opts = {}) {
   const q = query.trim();
   if (!q) return [];
@@ -53,10 +97,11 @@ export async function searchBooks(query, opts = {}) {
   const olQ = isbn ? `isbn=${isbn}` : `q=${encodeURIComponent(q)}`;
   tasks.push(getJson(`${OL}/search.json?${olQ}&limit=10&fields=title,author_name,first_publish_year,isbn,cover_i,publisher,number_of_pages_median,language`, opts).then(parseOpenLibrary).catch(() => []));
   tasks.push(getJson(`${GB}?q=${isbn ? 'isbn:' + isbn : encodeURIComponent(q)}&maxResults=10&printType=books`, opts).then(parseGoogleBooks).catch(() => []));
-  const [a, b] = await Promise.all(tasks);
+  tasks.push(getText(bnfUrl(q, isbn), opts).then(parseBnf).catch(() => []));
+  const [a, b, c] = await Promise.all(tasks);
   const seen = new Set();
   // Fusion : on garde la notice la plus riche par ISBN ou titre+auteur
-  for (const r of [...a, ...b]) {
+  for (const r of [...a, ...b, ...c]) {
     const k = r.isbn13 || `${r.title.toLowerCase()}|${(r.authors[0] || '').toLowerCase()}`;
     const ex = out.find((x) => (x.isbn13 && x.isbn13 === r.isbn13) || `${x.title.toLowerCase()}|${(x.authors[0] || '').toLowerCase()}` === k);
     if (ex) { for (const f of ['pageCount', 'publisher', 'isbn13', 'coverUrl', 'lang', 'publishedYear']) if (!ex[f] && r[f]) ex[f] = r[f]; ex.altCover = ex.altCover || (r.coverUrl !== ex.coverUrl ? r.coverUrl : undefined); continue; }
